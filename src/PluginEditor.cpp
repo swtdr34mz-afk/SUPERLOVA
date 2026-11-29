@@ -234,6 +234,17 @@ static juce::String lineFor(Shell &sh, int p)
     if (p == V_TEMPO) return fit("Host tempo", P.hostBpm > 0 ? juce::String(P.hostBpm, 1) + " BPM" : juce::String("---"));
     if (p == V_VOICES) return fit("Voices playing", juce::String(P.voices.load()));
     if (p < 0 || p >= SN_NPARAM) return {};
+    if (p == P_ARP_SPEED) {
+        /* synced: the step the knob makes of the SYNC division (a name when there is one, else the division and xN) */
+        int sy = (int)std::lround(P.value(P_ARP_SYNC));
+        if (sy > 0) {
+            float b = sn_arp_beats(P.value(P_ARP_SPEED), sy);
+            for (int k = 1; k < SN_NSYNC; k++)
+                if (std::abs(SN_SYNC_BEATS[k] - b) < 1e-4f) return fit("Arp speed (sync)", snValueText(P_ARP_SYNC, (float)k));
+            float r = SN_SYNC_BEATS[sy] / b;
+            return fit("Arp speed (sync)", snValueText(P_ARP_SYNC, (float)sy) + (r > 1 ? " x" + juce::String((int)std::lround(r)) : " /" + juce::String((int)std::lround(1 / r))));
+        }
+    }
     return fit(sn_param_info(p)->display, snValueText(p, P.value(p)));
 }
 

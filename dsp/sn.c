@@ -945,7 +945,7 @@ static void arp_fire(sn_t *s)
 static double arp_step_len(const sn_t *s)
 {
     int sy = ch(s, P_ARP_SYNC);
-    if (sy > 0 && sy < SN_NSYNC) return SN_SYNC_BEATS[sy] * 60.0 / s->bpm * s->sr;
+    if (sy > 0 && sy < SN_NSYNC) return sn_arp_beats(u(s, P_ARP_SPEED), sy) * 60.0 / s->bpm * s->sr;
     float bpm = 40.0f * powf(8.0f, u(s, P_ARP_SPEED));    /* 40 .. 320 BPM, sixteenths */
     return 0.25 * 60.0 / bpm * s->sr;
 }
@@ -961,7 +961,7 @@ static void arp_run(sn_t *s, int n)
     int sy = ch(s, P_ARP_SYNC);
     if (sy > 0 && s->playing) {
         /* locked to the host's bar: a step at each division */
-        double beats = SN_SYNC_BEATS[sy];
+        double beats = sn_arp_beats(u(s, P_ARP_SPEED), sy);
         double b = s->ppq + (double)n / s->sr * s->bpm / 60.0;
         double cur = floor(b / beats), last = floor(s->arp_last_beat / beats);
         if (cur != last || s->arp_last_beat < 0) { arp_fire(s); s->arp_gate_left = gate >= 1.0f ? 1e30 : len * (0.05 + 0.95 * gate); }

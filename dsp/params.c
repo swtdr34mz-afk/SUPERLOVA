@@ -30,6 +30,14 @@ static const char *const SYNCS[SN_NSYNC] = { "Off", "32nd triplet", "32nd", "16t
 static const char *const ASYNCS[SN_NSYNC] = { "Internal", "32nd triplet", "32nd", "16th triplet", "16th", "8th triplet", "16th dotted", "8th",
                                               "4th triplet", "8th dotted", "4th", "2nd triplet", "4th dotted", "2nd", "1 bar",
                                               "2 bar triplet", "1 bar dotted", "2 bars", "3 bars", "4 bars" };
+float sn_arp_beats(float speed, int sync)
+{
+    if (sync <= 0 || sync >= SN_NSYNC) return 0.0f;
+    int steps = (int)lrintf((speed - 64.0f / 127.0f) * 8.0f);   /* -4 .. +4 */
+    float b = SN_SYNC_BEATS[sync] * powf(2.0f, (float)-steps);
+    return b < 1.0f / 48.0f ? 1.0f / 48.0f : b > 16.0f ? 16.0f : b;
+}
+
 const float SN_SYNC_BEATS[SN_NSYNC] = { 0, 1.0f / 12, 1.0f / 8, 1.0f / 6, 1.0f / 4, 1.0f / 3, 3.0f / 8, 1.0f / 2, 2.0f / 3, 3.0f / 4, 1,
                                         4.0f / 3, 1.5f, 2, 4, 16.0f / 3, 6, 8, 12, 16 };
 static const char *const PTYPE[] = { "Porta", "Gliss" };
