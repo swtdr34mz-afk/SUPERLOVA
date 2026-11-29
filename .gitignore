@@ -5,3 +5,4 @@ build/
 build-render/
 shots/
 tools/__pycache__/
+*.pkg
