@@ -1,0 +1,640 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
+/* What the panel's parts do: the fonts, the controls (knobs, data knobs, buttons), the VFD and what it shows, the
+ * menus' pages, the keypad, the programs (the list, stepping, WRITE, COMPARE), the window (its size kept), the zoom. */
+#include "PluginEditor.h"
+#include "BinaryData.h"
+#include "Art.h"
+#include <cmath>
+
+using namespace sn_ui;
+using juce::Colour;
+
+namespace {
+constexpr float PI = 3.14159265f;
+/* the VFD's font: 5 x 7 dots, ASCII 32 .. 126, a column a byte, the top dot the lowest bit */
+const uint8_t F57[95][5] = {
+    { 0x00, 0x00, 0x00, 0x00, 0x00 }, { 0x00, 0x00, 0x5F, 0x00, 0x00 }, { 0x00, 0x07, 0x00, 0x07, 0x00 }, { 0x14, 0x7F, 0x14, 0x7F, 0x14 },
+    { 0x24, 0x2A, 0x7F, 0x2A, 0x12 }, { 0x23, 0x13, 0x08, 0x64, 0x62 }, { 0x36, 0x49, 0x56, 0x20, 0x50 }, { 0x00, 0x08, 0x07, 0x03, 0x00 },
+    { 0x00, 0x1C, 0x22, 0x41, 0x00 }, { 0x00, 0x41, 0x22, 0x1C, 0x00 }, { 0x2A, 0x1C, 0x7F, 0x1C, 0x2A }, { 0x08, 0x08, 0x3E, 0x08, 0x08 },
+    { 0x00, 0x80, 0x70, 0x30, 0x00 }, { 0x08, 0x08, 0x08, 0x08, 0x08 }, { 0x00, 0x00, 0x60, 0x60, 0x00 }, { 0x20, 0x10, 0x08, 0x04, 0x02 },
+    { 0x3E, 0x51, 0x49, 0x45, 0x3E }, { 0x00, 0x42, 0x7F, 0x40, 0x00 }, { 0x72, 0x49, 0x49, 0x49, 0x46 }, { 0x21, 0x41, 0x49, 0x4D, 0x33 },
+    { 0x18, 0x14, 0x12, 0x7F, 0x10 }, { 0x27, 0x45, 0x45, 0x45, 0x39 }, { 0x3C, 0x4A, 0x49, 0x49, 0x31 }, { 0x41, 0x21, 0x11, 0x09, 0x07 },
+    { 0x36, 0x49, 0x49, 0x49, 0x36 }, { 0x46, 0x49, 0x49, 0x29, 0x1E }, { 0x00, 0x00, 0x14, 0x00, 0x00 }, { 0x00, 0x40, 0x34, 0x00, 0x00 },
+    { 0x00, 0x08, 0x14, 0x22, 0x41 }, { 0x14, 0x14, 0x14, 0x14, 0x14 }, { 0x00, 0x41, 0x22, 0x14, 0x08 }, { 0x02, 0x01, 0x59, 0x09, 0x06 },
+    { 0x3E, 0x41, 0x5D, 0x59, 0x4E }, { 0x7C, 0x12, 0x11, 0x12, 0x7C }, { 0x7F, 0x49, 0x49, 0x49, 0x36 }, { 0x3E, 0x41, 0x41, 0x41, 0x22 },
+    { 0x7F, 0x41, 0x41, 0x41, 0x3E }, { 0x7F, 0x49, 0x49, 0x49, 0x41 }, { 0x7F, 0x09, 0x09, 0x09, 0x01 }, { 0x3E, 0x41, 0x41, 0x51, 0x73 },
+    { 0x7F, 0x08, 0x08, 0x08, 0x7F }, { 0x00, 0x41, 0x7F, 0x41, 0x00 }, { 0x20, 0x40, 0x41, 0x3F, 0x01 }, { 0x7F, 0x08, 0x14, 0x22, 0x41 },
+    { 0x7F, 0x40, 0x40, 0x40, 0x40 }, { 0x7F, 0x02, 0x1C, 0x02, 0x7F }, { 0x7F, 0x04, 0x08, 0x10, 0x7F }, { 0x3E, 0x41, 0x41, 0x41, 0x3E },
+    { 0x7F, 0x09, 0x09, 0x09, 0x06 }, { 0x3E, 0x41, 0x51, 0x21, 0x5E }, { 0x7F, 0x09, 0x19, 0x29, 0x46 }, { 0x26, 0x49, 0x49, 0x49, 0x32 },
+    { 0x03, 0x01, 0x7F, 0x01, 0x03 }, { 0x3F, 0x40, 0x40, 0x40, 0x3F }, { 0x1F, 0x20, 0x40, 0x20, 0x1F }, { 0x3F, 0x40, 0x38, 0x40, 0x3F },
+    { 0x63, 0x14, 0x08, 0x14, 0x63 }, { 0x03, 0x04, 0x78, 0x04, 0x03 }, { 0x61, 0x59, 0x49, 0x4D, 0x43 }, { 0x00, 0x7F, 0x41, 0x41, 0x41 },
+    { 0x02, 0x04, 0x08, 0x10, 0x20 }, { 0x00, 0x41, 0x41, 0x41, 0x7F }, { 0x04, 0x02, 0x01, 0x02, 0x04 }, { 0x40, 0x40, 0x40, 0x40, 0x40 },
+    { 0x00, 0x03, 0x07, 0x08, 0x00 }, { 0x20, 0x54, 0x54, 0x78, 0x40 }, { 0x7F, 0x28, 0x44, 0x44, 0x38 }, { 0x38, 0x44, 0x44, 0x44, 0x28 },
+    { 0x38, 0x44, 0x44, 0x28, 0x7F }, { 0x38, 0x54, 0x54, 0x54, 0x18 }, { 0x00, 0x08, 0x7E, 0x09, 0x02 }, { 0x18, 0xA4, 0xA4, 0x9C, 0x78 },
+    { 0x7F, 0x08, 0x04, 0x04, 0x78 }, { 0x00, 0x44, 0x7D, 0x40, 0x00 }, { 0x20, 0x40, 0x40, 0x3D, 0x00 }, { 0x7F, 0x10, 0x28, 0x44, 0x00 },
+    { 0x00, 0x41, 0x7F, 0x40, 0x00 }, { 0x7C, 0x04, 0x78, 0x04, 0x78 }, { 0x7C, 0x08, 0x04, 0x04, 0x78 }, { 0x38, 0x44, 0x44, 0x44, 0x38 },
+    { 0xFC, 0x18, 0x24, 0x24, 0x18 }, { 0x18, 0x24, 0x24, 0x18, 0xFC }, { 0x7C, 0x08, 0x04, 0x04, 0x08 }, { 0x48, 0x54, 0x54, 0x54, 0x24 },
+    { 0x04, 0x04, 0x3F, 0x44, 0x24 }, { 0x3C, 0x40, 0x40, 0x20, 0x7C }, { 0x1C, 0x20, 0x40, 0x20, 0x1C }, { 0x3C, 0x40, 0x30, 0x40, 0x3C },
+    { 0x44, 0x28, 0x10, 0x28, 0x44 }, { 0x4C, 0x90, 0x90, 0x90, 0x7C }, { 0x44, 0x64, 0x54, 0x4C, 0x44 }, { 0x00, 0x08, 0x36, 0x41, 0x00 },
+    { 0x00, 0x00, 0x77, 0x00, 0x00 }, { 0x00, 0x41, 0x36, 0x08, 0x00 }, { 0x02, 0x01, 0x02, 0x04, 0x02 },
+};
+float physScale(juce::Graphics &g) { return juce::jlimit(1.0f, 3.0f, std::ceil(g.getInternalContext().getPhysicalPixelScaleFactor() * 2.0f) / 2.0f); }
+} // namespace
+
+/* ------------------------------------------------------------------------------------ fonts --- */
+static Fonts *fonts = nullptr;
+Fonts &Fonts::get()
+{
+    if (fonts == nullptr) {
+        fonts = new Fonts();
+        fonts->label = juce::Typeface::createSystemTypefaceFor(BinaryData::PoppinsMedium_ttf, BinaryData::PoppinsMedium_ttfSize);
+        fonts->title = juce::Typeface::createSystemTypefaceFor(BinaryData::PoppinsBold_ttf, BinaryData::PoppinsBold_ttfSize);
+        fonts->ui = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize);
+        fonts->mono = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
+    }
+    return *fonts;
+}
+void Fonts::release() { delete fonts; fonts = nullptr; }
+UiResources::~UiResources() { Fonts::release(); sn_art::releaseCaches(); releasePanelImages(); }
+juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h)).withExtraKerningFactor(0.01f); }
+juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(title).withHeight(h)).withExtraKerningFactor(0.0f); }
+juce::Font Fonts::text(float h) const { return juce::Font(juce::FontOptions(ui).withHeight(h)).withExtraKerningFactor(0.03f); }
+
+/* ---------------------------------------------------------------------------------- control --- */
+Control::Control(Shell &s, std::function<int()> t, juce::String l) : label(std::move(l)), target(std::move(t)), shell(s) {}
+
+float Control::value() const { int i = index(); return i >= 0 ? shell.proc.value(i) : 0.5f; }
+float Control::norm() const
+{
+    int i = index();
+    if (i < 0) return 0.5f;
+    float m = sn_param_max(i);
+    return m > 0 ? value() / m : 0.0f;
+}
+void Control::setValue(float v)
+{
+    int i = index();
+    if (i < 0) return;
+    shell.proc.setValue(i, v);
+    shell.touched(i);
+}
+void Control::setNorm(float f)
+{
+    int i = index();
+    if (i < 0) return;
+    f = juce::jlimit(0.0f, 1.0f, f);
+    float m = sn_param_max(i);
+    auto k = sn_param_info(i)->kind;
+    setValue(k == PK_CHOICE || k == PK_SWITCH ? std::round(f * m) : f * m);
+}
+bool Control::hostMenu(const juce::MouseEvent &e)
+{
+    menuClick = e.mods.isPopupMenu();
+    if (!menuClick) return false;
+    shell.showHostMenu(index());
+    return true;
+}
+void Control::begin() { int i = index(); if (i >= 0) { shell.proc.param(i)->beginChangeGesture(); shell.touched(i); } }
+void Control::end() { int i = index(); if (i >= 0) shell.proc.param(i)->endChangeGesture(); }
+bool Control::changed()
+{
+    float v = value();
+    int i = index();
+    if (v == drawn && i == drawnIndex) return false;
+    drawn = v; drawnIndex = i;
+    return true;
+}
+void Control::resetToDefault()
+{
+    int i = index();
+    if (i < 0) return;
+    auto *p = shell.proc.param(i);
+    begin();
+    setValue(p->convertFrom0to1(p->getDefaultValue()));
+    end();
+}
+
+/* ------------------------------------------------------------------------------------- knob --- */
+Knob::Knob(Shell &s, std::function<int()> t, juce::String l, float d)
+    : Control(s, std::move(t), std::move(l)), diameter(d), seed((juce::uint32)label.hashCode() * 2654435761u) {}
+
+void Knob::paint(juce::Graphics &g)
+{
+    float sc = physScale(g);
+    auto img = sn_art::knob(diameter, seed, sc);
+    float size = diameter + 30.0f;
+    float ox = ((float)getWidth() - size) * 0.5f, oy = ((float)getHeight() - size) * 0.5f;
+    g.drawImage(img, juce::Rectangle<float>(ox, oy, size, size));
+    /* the line: from near the middle to the edge of its top, white (a little worn) */
+    float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f, T = diameter * 0.5f * 0.8f;
+    float a = (-0.75f + 1.5f * norm()) * PI;
+    float sx = std::sin(a), syy = -std::cos(a);
+    g.setColour(Colour(0x60000000));
+    g.drawLine(c + sx * T * 0.28f + 0.6f, cy + syy * T * 0.28f + 0.8f, c + sx * T * 0.94f + 0.6f, cy + syy * T * 0.94f + 0.8f, 3.2f);
+    g.setColour(Colour(0xffefeee8));
+    g.drawLine(c + sx * T * 0.28f, cy + syy * T * 0.28f, c + sx * T * 0.94f, cy + syy * T * 0.94f, 2.6f);
+}
+void Knob::mouseDown(const juce::MouseEvent &e)
+{
+    if (index() < 0) { if (onDead) onDead(); return; }
+    if (hostMenu(e)) return;
+    startV = norm(); begin();
+}
+void Knob::mouseDrag(const juce::MouseEvent &e)
+{
+    if (index() < 0 || menuClick) return;
+    float range = e.mods.isShiftDown() ? 1400.0f : 300.0f;
+    setNorm(startV + (float)(e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / range);
+}
+void Knob::mouseUp(const juce::MouseEvent &) { if (index() >= 0 && !menuClick) end(); menuClick = false; }
+void Knob::mouseDoubleClick(const juce::MouseEvent &e) { if (!e.mods.isPopupMenu()) resetToDefault(); }
+void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
+{
+    int i = index();
+    if (i < 0) return;
+    float m = sn_param_max(i);
+    auto k = sn_param_info(i)->kind;
+    float step = (k == PK_CHOICE || k == PK_SWITCH) ? 1.0f / juce::jmax(1.0f, m) : 1.0f / 127.0f;
+    begin(); setNorm(norm() + (w.deltaY > 0 ? step : -step) * (std::abs(w.deltaY) > 0.3f ? 3.0f : 1.0f)); end();
+}
+
+/* -------------------------------------------------------------------------------- data knob --- */
+void DataKnob::paint(juce::Graphics &g)
+{
+    float sc = physScale(g);
+    auto img = sn_art::knob(diameter, 0xDA7Au + (juce::uint32)which, sc);
+    float size = diameter + 30.0f;
+    float ox = ((float)getWidth() - size) * 0.5f, oy = ((float)getHeight() - size) * 0.5f;
+    g.drawImage(img, juce::Rectangle<float>(ox, oy, size, size));
+    float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f, T = diameter * 0.5f * 0.8f;
+    /* (an encoder: a dimple, not a line) */
+    float dx = std::sin(angle) * T * 0.62f, dy = -std::cos(angle) * T * 0.62f;
+    g.setColour(Colour(0xff050506)); g.fillEllipse(c + dx - 4.5f, cy + dy - 4.5f, 9.0f, 9.0f);
+    g.setColour(Colour(0x30ffffff)); g.drawEllipse(c + dx - 4.5f, cy + dy - 4.0f, 9.0f, 9.0f, 0.7f);
+}
+void DataKnob::step(int d, bool fine)
+{
+    angle += (float)d * 0.22f;
+    repaint();
+    shell.dataStep(which, d, fine);
+}
+void DataKnob::mouseDown(const juce::MouseEvent &e) { acc = 0; lastY = (float)(e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()); }
+void DataKnob::mouseDrag(const juce::MouseEvent &e)
+{
+    float y = (float)(e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY());
+    acc += y - lastY; lastY = y;
+    const float det = e.mods.isShiftDown() ? 30.0f : 10.0f;
+    while (acc >= det) { acc -= det; step(1, e.mods.isShiftDown()); }
+    while (acc <= -det) { acc += det; step(-1, e.mods.isShiftDown()); }
+}
+void DataKnob::mouseUp(const juce::MouseEvent &) {}
+void DataKnob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) { if (w.deltaY != 0) step(w.deltaY > 0 ? 1 : -1, false); }
+
+/* ----------------------------------------------------------------------------------- button --- */
+void Button::paint(juce::Graphics &g)
+{
+    auto b = getLocalBounds().toFloat();
+    float l = lit ? lit() : 0.0f;
+    shown = l;
+    sn_art::rubberButton(g, b.getCentre(), 17.0f, l, down, seed);
+}
+bool Button::refresh()
+{
+    float l = lit ? lit() : 0.0f;
+    if (std::abs(l - shown) < 0.01f) return false;
+    repaint();
+    return true;
+}
+void Button::mouseDown(const juce::MouseEvent &e)
+{
+    if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(*this); return; }
+    down = true; repaint();
+    if (onPress) onPress();
+}
+void Button::mouseUp(const juce::MouseEvent &) { down = false; repaint(); }
+
+/* -------------------------------------------------------------------------------------- VFD --- */
+static juce::String fit(juce::String a, juce::String b)
+{
+    /* a left, b right, forty characters */
+    a = a.substring(0, Vfd::COLS);
+    int room = Vfd::COLS - a.length();
+    if (b.length() >= room) b = b.substring(0, juce::jmax(0, room - 1));
+    return a + juce::String::repeatedString(" ", juce::jmax(0, room - b.length())) + b;
+}
+
+static juce::String lineFor(Shell &sh, int p)
+{
+    auto &P = sh.proc;
+    if (p == -1) return {};
+    if (p == V_WHEEL) return fit("Mod wheel", juce::String(sn_u127(P.wheelShown.load())).paddedLeft('0', 3));
+    if (p == V_ATOUCH) return fit("Aftertouch", juce::String(sn_u127(P.pressShown.load())).paddedLeft('0', 3));
+    if (p == V_BEND) { int b = (int)std::lround(P.bendShown.load() * 64.0f); return fit("Pitch bend", (b >= 0 ? "+" : "") + juce::String(b)); }
+    if (p == V_TEMPO) return fit("Host tempo", P.hostBpm > 0 ? juce::String(P.hostBpm, 1) + " BPM" : juce::String("---"));
+    if (p == V_VOICES) return fit("Voices playing", juce::String(P.voices.load()));
+    if (p < 0 || p >= SN_NPARAM) return {};
+    return fit(sn_param_info(p)->display, snValueText(p, P.value(p)));
+}
+
+bool Vfd::refresh()
+{
+    auto &sh = shell;
+    auto &P = sh.proc;
+    juce::uint32 now = juce::Time::getMillisecondCounter();
+    juce::String a, b;
+    if (sh.message.isNotEmpty() && now - sh.messageAt < 1900) { a = sh.message; b = sh.message2; }
+    else if (sh.keypadEntry.isNotEmpty() && now - sh.keypadAt < 2500) {
+        a = fit("Select program", "");
+        b = fit("", juce::String("Prog ") + (sh.bank ? "U" : "A") + (sh.keypadEntry + "___").substring(0, 3));
+    } else if (sh.menu != M_NONE) {
+        auto pg = sh.pages();
+        if (pg.empty()) { a = sh.message; b = {}; }
+        else {
+            int k = juce::jlimit(0, (int)pg.size() - 1, sh.page);
+            a = lineFor(sh, pg[(size_t)k].first);
+            b = lineFor(sh, pg[(size_t)k].second);
+        }
+    } else if (sh.lastTouched >= 0 && now - sh.touchedAt < 2600) {
+        a = lineFor(sh, sh.lastTouched);
+        b = sh.context(sh.lastTouched);
+    } else {
+        int prog = P.getCurrentProgram();
+        juce::String name = P.getProgramName(prog).substring(0, 16);
+        if (P.edited()) name += "*";
+        a = fit(name, P.comparing ? "COMPARE" : (P.arpStep.load() >= 0 ? "Arp" : ""));
+        juce::String cat = prog < SN_NPRESETS ? juce::String(SN_PRESETS[prog].category) : "User";
+        b = fit(cat.toLowerCase(), "Prog " + sh.programNumber(prog));
+    }
+    lines[0] = a.paddedRight(' ', COLS).substring(0, COLS);
+    lines[1] = b.paddedRight(' ', COLS).substring(0, COLS);
+    bool cur = sh.menu != M_NONE && ((now / 400) & 1);
+    if (lines[0] == shownLines[0] && lines[1] == shownLines[1] && cur == cursor) return false;
+    shownLines[0] = lines[0]; shownLines[1] = lines[1]; cursor = cur;
+    repaint();
+    return true;
+}
+
+void Vfd::paint(juce::Graphics &g)
+{
+    auto r = getLocalBounds().toFloat();
+    /* behind the glass: dark, a breath of blue */
+    juce::ColourGradient bg(Colour(0xff06070c), r.getX(), r.getY(), Colour(0xff0b0d18), r.getX(), r.getBottom(), false);
+    g.setGradientFill(bg); g.fillRect(r);
+    const float padX = r.getWidth() * 0.025f, padY = r.getHeight() * 0.14f;
+    const float cw = (r.getWidth() - 2 * padX) / (float)COLS;          /* a character: 5 dots and a gap */
+    const float dw = cw / 6.0f, lh = (r.getHeight() - 2 * padY) / 2.0f, dh = lh / 9.0f;
+    const Colour on(0xff8aa2ff), glow(0x407c95ff), offc(0x0e8aa2ff);
+    for (int row = 0; row < 2; row++)
+        for (int col = 0; col < COLS; col++) {
+            juce::juce_wchar ch = shownLines[row][col];
+            if (ch < 32 || ch > 126) ch = '?';
+            const uint8_t *bits = F57[ch - 32];
+            float x0 = r.getX() + padX + (float)col * cw, y0 = r.getY() + padY + (float)row * lh + dh * 0.5f;
+            for (int cx = 0; cx < 5; cx++)
+                for (int cy = 0; cy < 8; cy++) {
+                    bool lit = (bits[cx] >> cy) & 1;
+                    float x = x0 + (float)cx * dw, y = y0 + (float)cy * dh;
+                    if (!lit) { if (cy < 7) { g.setColour(offc); g.fillRect(x + dw * 0.15f, y + dh * 0.15f, dw * 0.7f, dh * 0.7f); } continue; }
+                    g.setColour(glow); g.fillEllipse(x - dw * 0.35f, y - dh * 0.35f, dw * 1.7f, dh * 1.7f);
+                    g.setColour(on); g.fillRoundedRectangle(x + dw * 0.1f, y + dh * 0.1f, dw * 0.8f, dh * 0.8f, dw * 0.2f);
+                }
+        }
+    /* (a menu: the cursor blinks at the end of the line being edited) */
+    if (cursor) {
+        float x = r.getRight() - padX - cw * 0.9f, y = r.getY() + padY + lh - dh * 1.2f;
+        g.setColour(on.withAlpha(0.6f)); g.fillRect(x, y, cw * 0.8f, dh * 0.6f);
+    }
+    sn_art::vfdGlass(g, r);
+    sn_art::glassScratch(g, { r.getX() + r.getWidth() * 0.08f, r.getBottom() - 5 }, { r.getX() + r.getWidth() * 0.31f, r.getY() + 8 }, 0.4f, 0x5A11u);
+    sn_art::glassScratch(g, { r.getX() + r.getWidth() * 0.7f, r.getY() + r.getHeight() * 0.7f }, { r.getX() + r.getWidth() * 0.79f, r.getY() + r.getHeight() * 0.55f }, -0.2f, 0x5A12u);
+}
+
+void Vfd::mouseDown(const juce::MouseEvent &e)
+{
+    if (e.mods.isPopupMenu()) return;
+    if (shell.menu != M_NONE) { shell.closeMenu(); return; }
+    shell.choosePatch(this);
+}
+void Vfd::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
+{
+    if (w.deltaY == 0) return;
+    if (shell.menu != M_NONE) shell.stepPage(w.deltaY > 0 ? -1 : 1);
+    else shell.stepPatch(w.deltaY > 0 ? -1 : 1);
+}
+
+/* ------------------------------------------------------------------------------------ shell --- */
+Shell::Shell(SnProcessor &p) : proc(p), panel(*this), keys(*this)
+{
+    setSize(W, H);
+    addAndMakeVisible(panel);
+    addAndMakeVisible(keys);
+    panel.setBounds(0, 0, W, (int)PanelView::PH);
+    keys.setBounds(0, (int)PanelView::PH, W, H - (int)PanelView::PH);
+    startTimerHz(30);
+}
+Shell::~Shell() { stopTimer(); }
+
+int Shell::levelTarget() const
+{
+    if (oscSel < 3) return P_OSC(oscSel, OP_MIX + oscDst);
+    if (oscSel < 5) return oscDst == DST_MIX ? P_RING(oscSel - 3, RP_MIX) : -1;
+    return oscDst == DST_MIX ? P_NOISE(NP_MIX) : oscDst == DST_HARD ? P_NOISE(NP_HARD) : -1;
+}
+int Shell::modTarget() const
+{
+    if (oscSel < 3) return P_OSC(oscSel, OP_MOD + oscDst * NSRC + oscSrc);
+    if (oscSel < 5) return oscDst == DST_MIX ? P_RING(oscSel - 3, RP_MOD + oscSrc) : -1;
+    return oscDst == DST_MIX ? P_NOISE(NP_MOD_MIX + oscSrc) : oscDst == DST_HARD ? P_NOISE(NP_MOD_HARD + oscSrc) : -1;
+}
+
+void Shell::touched(int i)
+{
+    lastTouched = i; touchedAt = juce::Time::getMillisecondCounter();
+    message.clear();
+    if (menu != M_NONE) {
+        /* (a knob of the panel: the display goes to it; a data knob keeps the menu) */
+        bool inMenu = false;
+        for (auto &pg : pages()) if (pg.first == i || pg.second == i) inMenu = true;
+        if (!inMenu) closeMenu();
+    }
+}
+
+juce::String Shell::context(int i) const
+{
+    static const char *const SRCN[NSRC] = { "LFO 1", "LFO 2", "ENV 2", "ENV 3", "wheel" };
+    static const char *const DSTN[NDST] = { "mix", "pitch", "width", "sync", "hardness" };
+    if (i >= P_OSC(0, 0) && i < P_RING(0, 0)) {
+        int o = i / OP_COUNT, p = i % OP_COUNT;
+        if (p >= OP_MOD && p < OP_MOD + NDST * NSRC) {
+            int d = (p - OP_MOD) / NSRC, s = (p - OP_MOD) % NSRC;
+            return juce::String("Osc ") + juce::String(o + 1) + "  " + DSTN[d] + " mod depth from " + SRCN[s];
+        }
+        return "Oscillator " + juce::String(o + 1);
+    }
+    if (i >= P_RING(0, 0) && i < P_NOISE(0)) return i < P_RING(1, 0) ? "Ring modulator 1*3" : "Ring modulator 2*3";
+    if (i >= P_NOISE(0) && i < P_FILT(0)) return "Noise";
+    if (i >= P_FILT(0) && i < P_ENV(0, 0)) return proc.value(P_FILT(FP_SPECIAL)) > 0.5f ? "Filter  (special)" : "Filter";
+    if (i >= P_ENV(0, 0) && i < P_LFO(0, 0)) return (i - P_ENV(0, 0)) / EP_COUNT == 0 ? "Envelope 1  (amp)" : "Envelope " + juce::String((i - P_ENV(0, 0)) / EP_COUNT + 1);
+    if (i >= P_LFO(0, 0) && i < P_MASTER) return "LFO " + juce::String((i - P_LFO(0, 0)) / LP_COUNT + 1);
+    if (i >= P_ARP_ON && i <= P_ARP_VEL) return "Arpeggiator";
+    if (i >= P_DIST && i <= P_PAN_DEPTH) return "Effects";
+    return {};
+}
+
+void Shell::showHostMenu(int i)
+{
+    if (i < 0) return;
+    if (auto *ed = findParentComponentOfClass<juce::AudioProcessorEditor>())
+        if (auto *host = ed->getHostContext())
+            if (auto m = host->getContextMenuForParameter(proc.param(i)))
+                m->showNativeMenu(ed->getMouseXYRelative());
+}
+
+juce::String Shell::programNumber(int prog) const
+{
+    if (prog < SN_NPRESETS) return "A" + juce::String(prog).paddedLeft('0', 3);
+    return "U" + juce::String(prog - SN_NPRESETS + 1).paddedLeft('0', 3);
+}
+
+void Shell::choosePatch(juce::Component *near)
+{
+    juce::PopupMenu m;
+    juce::StringArray cats;
+    for (int i = 0; i < SN_NPRESETS; i++) cats.addIfNotAlreadyThere(SN_PRESETS[i].category);
+    int cur = proc.getCurrentProgram();
+    for (auto &c : cats) {
+        juce::PopupMenu sub;
+        for (int i = 0; i < SN_NPRESETS; i++)
+            if (c == SN_PRESETS[i].category) sub.addItem(i + 1, programNumber(i) + "  " + SN_PRESETS[i].name, true, i == cur);
+        m.addSubMenu(c, sub);
+    }
+    if (!proc.userPresets.empty()) {
+        juce::PopupMenu sub;
+        for (int i = 0; i < (int)proc.userPresets.size(); i++)
+            sub.addItem(SN_NPRESETS + i + 1, programNumber(SN_NPRESETS + i) + "  " + proc.userPresets[(size_t)i].name, true, SN_NPRESETS + i == cur);
+        m.addSubMenu("USER", sub);
+    }
+    juce::Component::SafePointer<Shell> self(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near), [self](int r) {
+        if (self == nullptr || r <= 0) return;
+        self->proc.setCurrentProgram(r - 1);
+        self->closeMenu();
+    });
+}
+
+void Shell::stepPatch(int d)
+{
+    int n = proc.getNumPrograms();
+    proc.setCurrentProgram(((proc.getCurrentProgram() + d) % n + n) % n);
+    closeMenu();
+    lastTouched = -1;
+}
+
+void Shell::keypad(int k)
+{
+    juce::uint32 now = juce::Time::getMillisecondCounter();
+    if (k == -1) { stepPatch(-1); keypadEntry.clear(); return; }
+    if (k == 10) { stepPatch(1); keypadEntry.clear(); return; }
+    if (k == 11) {
+        bank = bank ? 0 : 1;
+        if (bank && proc.userPresets.empty()) { bank = 0; say(fit("Bank U: no programs written yet", ""), fit("", "WRITE stores one")); return; }
+        say(fit(bank ? "Bank U  (your programs)" : "Bank A  (factory)", ""));
+        return;
+    }
+    if (now - keypadAt > 2500) keypadEntry.clear();
+    keypadEntry += juce::String(k);
+    keypadAt = now;
+    if (keypadEntry.length() >= 3) {
+        int n = keypadEntry.getIntValue();
+        int idx = bank ? SN_NPRESETS + n - 1 : n;
+        keypadEntry.clear();
+        if (idx >= (bank ? SN_NPRESETS : 0) && idx < (bank ? proc.getNumPrograms() : SN_NPRESETS)) { proc.setCurrentProgram(idx); closeMenu(); lastTouched = -1; }
+        else say(fit("No such program", ""));
+    }
+}
+
+void Shell::startWrite()
+{
+    if (!nameEntry) {
+        nameEntry = std::make_unique<juce::TextEditor>();
+        nameEntry->setFont(Fonts::get().text(44.0f));
+        nameEntry->setColour(juce::TextEditor::backgroundColourId, Colour(0xf00a0b12));
+        nameEntry->setColour(juce::TextEditor::outlineColourId, Colour(0xff3a3f55));
+        nameEntry->setColour(juce::TextEditor::focusedOutlineColourId, Colour(0xff8aa2ff));
+        nameEntry->setColour(juce::TextEditor::textColourId, Colour(0xffdfe6ff));
+        nameEntry->setInputRestrictions(16);
+        nameEntry->setTextToShowWhenEmpty("program name  (enter: write)", Colour(0xff6c7290));
+        nameEntry->setJustification(juce::Justification::centredLeft);
+        addChildComponent(*nameEntry);
+        nameEntry->onReturnKey = [this] {
+            auto name = nameEntry->getText();
+            nameEntry->setVisible(false);
+            int r = proc.savePreset(name);
+            say(r >= 0 ? fit("Program written", "") : fit("Not written", ""), r >= 0 ? fit(name.trim(), "Prog " + programNumber(r)) : juce::String());
+        };
+        nameEntry->onEscapeKey = [this] { nameEntry->setVisible(false); };
+        nameEntry->onFocusLost = [this] { nameEntry->setVisible(false); };
+    }
+    auto b = getLocalArea(&panel.vfd, panel.vfd.getLocalBounds());
+    nameEntry->setBounds(juce::Rectangle<int>(b.getX(), b.getBottom() + 14, b.getWidth(), 76).constrainedWithin(getLocalBounds()));
+    juce::String nm = proc.getProgramName(proc.getCurrentProgram());
+    nameEntry->setText(nm == "Init Prog" ? "" : nm, false);
+    nameEntry->setVisible(true);
+    nameEntry->toFront(true);
+    nameEntry->grabKeyboardFocus();
+    nameEntry->selectAll();
+}
+
+/* ------------------------------------------------------------------------------------ menus --- */
+std::vector<std::pair<int, int>> Shell::pages() const
+{
+    using V = std::vector<std::pair<int, int>>;
+    int o = oscSel < 3 ? oscSel : 0, l = lfoSel, e = envSel;
+    switch (menu) {
+    case M_ARP: return V{ { P_ARP_PATTERN, P_ARP_OCT }, { P_ARP_SYNC, P_ARP_VEL }, { P_ARP_SPEED, P_ARP_GATE }, { P_ARP_LATCH, P_ARP_KEYSYNC } };
+    case M_OSC: return V{ { P_OSC(o, OP_MW_LFO), P_OSC(o, OP_AT_LFO) }, { P_OSC(o, OP_FORMANT), P_OSC(o, OP_SKEW) },
+                          { P_OSC(o, OP_SYNC_KF), P_OSC(o, OP_BEND) } };
+    case M_VOICE: return V{ { P_PORTA_TYPE, P_PORTA_MODE }, { P_POLY_MODE, P_OSC_MODE }, { P_GLIDE, P_PORTA }, { P_UNISON, P_UNI_VOICES },
+                            { P_UNI_DETUNE, P_DRIFT }, { P_PHASE, P_POLYPHONY } };
+    case M_FILTER: return V{ { P_FILT(FP_FQ_MW_LFO2), P_FILT(FP_RES_MW_LFO2) }, { P_FILT(FP_FQ_AT_LFO2), P_FILT(FP_RES_AT_LFO2) },
+                             { P_FILT(FP_FQ_AT), P_FILT(FP_RES_AT) }, { P_FILT(FP_CURVE), P_FILT(FP_BYPASS) },
+                             { P_FILT(FP_SPTYPE), P_FILT(FP_WIDTH) }, { P_FILT(FP_TRACK), P_FILT(FP_QNORM) } };
+    case M_SPECIAL: return V{ { P_FILT(FP_SPTYPE), P_FILT(FP_WIDTH) }, { P_FILT(FP_SPECIAL), -1 } };
+    case M_LFO: return V{ { P_LFO(l, LP_SLEW), P_LFO(l, LP_ENV3SPD) }, { P_LFO(l, LP_MWSPD), P_LFO(l, LP_ATSPD) },
+                          { P_LFO(l, LP_SYNC), P_LFO(l, LP_TRIG) }, { P_LFO(l, LP_FADE), P_LFO(l, LP_DTRIG) } };
+    case M_ENV: {
+        V v;
+        if (e == 0) v.push_back({ P_ENV1_MW, P_ENV1_AT });
+        v.push_back({ P_ENV(e, EP_LTRACK), P_ENV(e, EP_LNOTE) });
+        v.push_back({ P_ENV(e, EP_REPEAT), P_ENV(e, EP_MULTI) });
+        v.push_back({ P_ENV(e, EP_SRATE), P_ENV(e, EP_STIME) });
+        if (e > 0) v.push_back({ P_ENV(e, EP_DELAY), P_ENV(e, EP_TRACK) });
+        else v.push_back({ P_LEVEL, P_ENV(e, EP_TRACK) });
+        return v;
+    }
+    case M_DIST: return V{ { P_DIST_OUT, P_DIST_COMP }, { P_DIST, -1 } };
+    case M_REV: return V{ { P_REV_TYPE, P_REV_DECAY }, { P_REV_EARLY, P_REV_DAMP }, { P_REV_WHEEL, P_REV } };
+    case M_CHO: return V{ { P_CHO_TYPE, P_CHO_SPEED }, { P_CHO_DEPTH, P_CHO_FB }, { P_CHO_DELAY, P_CHO_SHAPE },
+                          { P_CHO_SPEED2, P_CHO_INERTIA }, { P_CHO_WIDTH, P_CHO_WHEEL } };
+    case M_DLY: return V{ { P_DLY_TIME, P_DLY_SYNC }, { P_DLY_FB, P_DLY_RATIO }, { P_DLY_WIDTH, P_DLY_DAMP }, { P_DLY_WHEEL, P_DLY } };
+    case M_PAN: return V{ { P_PAN_TYPE, P_PAN_SPEED }, { P_PAN_DEPTH, P_PAN } };
+    case M_COMB: return V{ { P_COMB_FREQ, P_COMB }, { P_COMB_SPEED, P_COMB_DEPTH }, { P_COMB_SPREAD, -1 },
+                           { P_COMB_FREQ_WH, P_COMB_BOOST_WH }, { P_EQ_BASS, P_EQ_TREBLE } };
+    case M_TUNE: return V{ { P_TUNE, P_TRANSPOSE } };
+    case M_VEL: return V{ { P_VEL_CURVE, P_ENV(0, EP_VEL) } };
+    case M_OUTPUT: return V{ { P_LEVEL, P_VOLUME } };
+    case M_MIDI: return V{ { V_WHEEL, V_ATOUCH }, { V_BEND, V_TEMPO } };
+    case M_POLY: return V{ { P_POLYPHONY, P_VOICES }, { V_VOICES, -1 } };
+    case M_RANGE: return V{ { P_OSC(0, OP_BEND), P_OSC(1, OP_BEND) }, { P_OSC(2, OP_BEND), P_TRANSPOSE } };
+    case M_GLOBAL: return V{ { P_VOICES, P_VEL_CURVE }, { P_TUNE, P_TRANSPOSE }, { P_VOLUME, V_TEMPO } };
+    default: return {};
+    }
+}
+
+void Shell::openMenu(Menu m)
+{
+    message.clear();
+    if (m == M_VOCODER) { closeMenu(); say(fit("Vocoder", ""), fit("needs an audio input: a later version", "")); return; }
+    if (m == M_INPUT) { closeMenu(); say(fit("Inputs", ""), fit("audio in: a later version", "")); return; }
+    if (m == M_OSC && oscSel >= 3) { closeMenu(); say(fit("Menu only available", ""), fit("for Osc 1, 2 or 3", "")); return; }
+    if (menu == m && m != M_SPECIAL) { closeMenu(); return; }
+    menu = m; page = 0;
+}
+
+void Shell::stepPage(int d)
+{
+    if (menu == M_NONE) return;
+    int n = (int)pages().size();
+    page = juce::jlimit(0, juce::jmax(0, n - 1), page + d);
+}
+
+void Shell::dataStep(int which, int d, bool fine)
+{
+    int p = -1;
+    if (menu != M_NONE) {
+        auto pg = pages();
+        if (pg.empty()) return;
+        auto &cur = pg[(size_t)juce::jlimit(0, (int)pg.size() - 1, page)];
+        p = which == 0 ? cur.first : cur.second;
+    } else if (which == 0) { stepPatch(d); return; }
+    else p = lastTouched;
+    if (p < 0 || p >= SN_NPARAM) return;
+    auto k = sn_param_info(p)->kind;
+    float v = proc.value(p);
+    if (k == PK_CHOICE || k == PK_SWITCH) v += (float)d;
+    else v += (float)d / 127.0f * (fine ? 1.0f : 1.0f);
+    auto *par = proc.param(p);
+    par->beginChangeGesture();
+    proc.setValue(p, v);
+    par->endChangeGesture();
+    if (menu == M_NONE) { lastTouched = p; touchedAt = juce::Time::getMillisecondCounter(); }
+}
+
+/* ------------------------------------------------------------------------------------- zoom --- */
+void Shell::zoomTo(juce::Rectangle<float> r, bool instant)
+{
+    zoomRect = r; zoomTarget = 1.0f; keys.setVisible(false);
+    if (instant) { zoomT = 1.0f; applyZoom(); }
+}
+void Shell::unzoom() { zoomTarget = 0.0f; }
+
+void Shell::applyZoom()
+{
+    float t = zoomT * zoomT * (3.0f - 2.0f * zoomT);
+    if (t <= 0.0001f) { panel.setTransform({}); keys.setVisible(true); return; }
+    auto r = zoomRect.expanded(16.0f);
+    float z = juce::jmin((float)W / r.getWidth(), (float)H / r.getHeight());
+    float s = 1.0f + (z - 1.0f) * t;
+    float cx = r.getCentreX(), cy = r.getCentreY();
+    float tx = (float)W * 0.5f - cx * s, ty = (float)H * 0.5f - cy * s;
+    panel.setTransform(juce::AffineTransform::scale(s).translated(tx * t, ty * t));
+    repaint();
+}
+
+void Shell::mouseDown(const juce::MouseEvent &) { if (zoomed()) unzoom(); }
+
+void Shell::paintOverChildren(juce::Graphics &g)
+{
+    if (zoomT <= 0.001f) return;
+    /* the rest of the rack, dimmed */
+    auto tr = panel.getTransform();
+    auto r = zoomRect.transformedBy(tr);
+    juce::RectangleList<float> rest(getLocalBounds().toFloat());
+    rest.subtract(r);
+    g.setColour(Colour(0xff000000).withAlpha(0.72f * zoomT));
+    g.fillRectList(rest);
+}
+
+void Shell::timerCallback()
+{
+    float want = zoomTarget;
+    if (std::abs(zoomT - want) > 0.001f) {
+        zoomT += (want > zoomT ? 1.0f : -1.0f) * 0.16f;
+        zoomT = juce::jlimit(0.0f, 1.0f, zoomT);
+        applyZoom();
+    }
+    panel.tick();
+    if (keys.isVisible()) keys.refresh();
+}
+
+/* ----------------------------------------------------------------------------------- editor --- */
+SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
+{
+    const float s = juce::jlimit(0.3f, 1.2f, proc.uiScale.load());
+    addAndMakeVisible(shell);
+    setResizable(true, true);
+    getConstrainer()->setFixedAspectRatio((double)Shell::W / Shell::H);
+    setResizeLimits((int)(Shell::W * 0.3f), (int)(Shell::H * 0.3f), (int)(Shell::W * 1.2f), (int)(Shell::H * 1.2f));
+    ready = true;
+    setSize((int)std::lround(Shell::W * s), (int)std::lround(Shell::H * s));
+}
+
+SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load()); }
+
+void SnEditor::resized()
+{
+    float s = (float)getWidth() / (float)Shell::W;
+    shell.setTransform(juce::AffineTransform::scale(s));
+    if (ready) proc.uiScale.store(s);
+}

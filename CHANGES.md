@@ -1,0 +1,17 @@
+# Changes
+
+## 0.1.0
+
+- First version: the Supernova II's voice - three oscillators with HARDNESS, virtual SYNC, SYNC SKEW, FORMANT WIDTH and
+  pulse width; ring modulators 1*3 / 2*3 or FM; noise with its colour; the oscillators' and the filter's modulation
+  matrices (LFO 1, LFO 2, ENV 2, ENV 3, wheel); the filter at 12 / 18 / 24 dB low / band / high, nine SPECIAL dual
+  filters, OVERDRIVE with its curve, Q NORMALISE; three envelopes with A-D REPEAT, SUSTAIN RATE, SUSTAIN TIME, level and
+  time tracking; two LFOs (slow / normal / fast into audio, delay fading in or out, slew, tempo sync); portamento,
+  glissando, auto glide and preglide, unison up to 8, VCO drift; up to 32 voices.
+- The arpeggiator (up, down, up/down 1 and 2, order, random, chord; 1-4 octaves; its own speed or the host's tempo).
+- The seven effects: distortion, EQ, comb filter, chorus / phaser / quad chorus / ensemble / rotary, delay, reverb
+  (eight rooms), pan / tremolo.
+- The panel: the Supernova II rack in lime metallic lacquer, worked the Supernova's way (select buttons, menu pages in
+  the VFD, data knobs, keypad, COMPARE, COPY, SOLO), every section zoomable; a keyboard with wheels under it.
+- 40 factory programs: pads, leads, basses, keys, arpeggios, effects and drums.
+- VST3 (Windows, Mac, Linux), AU (Mac), LV2 and Standalone (Linux).

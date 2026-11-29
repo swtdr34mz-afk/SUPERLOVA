@@ -1,0 +1,59 @@
+# SUPERLOVA
+
+A polyphonic synthesizer by **swtdr34mz**, after the Novation Supernova II and its "Analogue Sound Modelling" – in
+lime. Three oscillators per voice with the Supernova's own shaping (HARDNESS from a sine to every edge, a virtual SYNC
+oscillator inside each one, SYNC SKEW, FORMANT WIDTH, pulse width), two ring modulators 1*3 and 2*3 (or FM), noise,
+a filter at 12 / 18 / 24 dB (low, band, high) or one of nine SPECIAL dual filters, OVERDRIVE, three envelopes with
+A-D REPEAT, SUSTAIN RATE and SUSTAIN TIME, two LFOs up into audio, both modulation matrices, unison up to 8, an
+arpeggiator, and the seven effects of every Supernova program (distortion, EQ, comb filter, chorus / phaser / quad
+chorus / ensemble / rotary, delay, reverb, pan / tremolo). Up to 32 voices.
+VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 / Standalone for Linux.
+
+![SUPERLOVA](docs/panel.png)
+
+## Download
+
+[Releases](https://github.com/swtdr34mz-afk/SUPERLOVA/releases) → the newest → **SUPERLOVA-Windows.zip**,
+**SUPERLOVA-macOS.zip** or **SUPERLOVA-Linux.tar.gz**.
+
+## Installieren
+
+- **Windows:** Zip entpacken, den Ordner `SUPERLOVA.vst3` nach `C:\Program Files\Common Files\VST3\` kopieren, in der
+  DAW die Plugins neu einlesen. Hersteller: swtdr34mz.
+- **Mac:** Zip entpacken. `SUPERLOVA.vst3` nach `~/Library/Audio/Plug-Ins/VST3/`, `SUPERLOVA.component` nach
+  `~/Library/Audio/Plug-Ins/Components/`. Beim ersten Start meldet macOS ggf., dass der Entwickler nicht verifiziert
+  ist: Systemeinstellungen → Datenschutz & Sicherheit → *Trotzdem öffnen*.
+- **Linux:** `tar xzf SUPERLOVA-Linux.tar.gz`; `SUPERLOVA.vst3` nach `~/.vst3/`, `SUPERLOVA.lv2` nach `~/.lv2/`.
+  `SUPERLOVA` ist die Standalone-App.
+
+## Bedienung – wie am Supernova
+
+- **Taster wählen, Regler stellen:** OSC 1 / 2 / 3, 1*3, 2*3, NOISE wählen, was TUNE und die Matrix bedienen. In der
+  **modulation**-Matrix links das Ziel (mix, pitch, width, sync, hardness), rechts die Quelle (LFO 1, LFO 2, ENV 2,
+  ENV 3, wheel): **level** stellt den Grundwert, **mod** die Modulationstiefe. Benutzte Wege leuchten schwach. Beim
+  Filter genauso (Quelle wählen, **freq** und **reso/width**). LFO 1 / 2 und ENV 1 / 2 / 3 wählen, was ihre Regler
+  stellen; bei ENV 1 ist *delay / level* die Programmlautstärke.
+- **menu** jeder Sektion zeigt ihre Seiten im Display: **page** ▲▼ blättert, die beiden **data**-Knöpfe stellen die
+  obere und untere Zeile. Ohne Menü: oberer data-Knopf = Programm wählen, unterer = zuletzt bewegter Parameter.
+- **Programme:** Keypad (drei Ziffern, -1 / +1, *bank* A = Werk / U = eigene), **find** = Liste, **write** = speichern
+  (Dokumente/SUPERLOVA/Programs), **compare** = gespeicherte Fassung gegen die bearbeitete. Klick aufs Display: Liste.
+- **Zoom:** Auf den Namen einer Sektion klicken – sie füllt das Fenster. Klick daneben: zurück.
+- **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW (MIDI Learn,
+  Automation). **CC 74** verschiebt den Cutoff um die Reglerstellung herum, ohne ihn festzuhalten. Mod-Rad, Pitchbend,
+  Aftertouch (auch polyphon), Sustain.
+- **Noch nicht drin:** Vocoder und Audio-Eingänge (brauchen einen Audio-Eingang am Plugin), Performances/Multitimbral,
+  die 128 Arp-Pattern-Bänke (statt dessen Up, Down, Up/Down 1 und 2, Order, Random, Chord über 1–4 Oktaven).
+
+## Building
+
+    cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release
+
+JUCE 8 comes from GitHub (or `-DSN_JUCE_DIR=/path/to/JUCE`). The engine (`dsp/`) is plain C; its tests:
+
+    cd tests && mkdir -p out && cc -O2 -o demo demo.c ../dsp/[a-z]*.c -lm && ./demo
+
+The factory programs are written in `tools/make_presets.py` (`python3 tools/make_presets.py > dsp/presets.c`;
+`tools/calibrate.sh` evens out their levels).
+
+Supernova is a trademark of Novation; SUPERLOVA is not affiliated with Novation or Focusrite.
+Fonts: Poppins, Barlow Condensed, Anonymous Pro (SIL Open Font License).
