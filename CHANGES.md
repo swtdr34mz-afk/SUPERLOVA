@@ -1,5 +1,11 @@
 # Changes
 
+## 0.2.2
+
+- Larger print on the panel, easier to read (users found it too small).
+- The window opens as large as fits the screen the first time; after that it keeps the size you left it at.
+- Fixed: the display could show garbage for a moment when the window opened (it read past its empty lines).
+
 ## 0.2.1
 
 - Arp SPEED works with SYNC on too (the factory programs all sync the arp to the host): from its middle the knob
