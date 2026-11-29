@@ -9,7 +9,7 @@ arpeggiator, and the seven effects of every Supernova program (distortion, EQ, c
 chorus / ensemble / rotary, delay, reverb, pan / tremolo). Up to 32 voices.
 VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 / Standalone for Linux.
 
-![SUPERLOVA, 4:3](docs/panel-4x3.png)
+![SUPERLOVA, 4:3](docs/panel-4x3.jpg)
 
 SUPERLOVA öffnet in **4:3** (LFOs, Hüllkurven, Effekte und Keypad als dritte Reihe). Der **4:3**-Taster (in
 *part edit*) schaltet auf das lange Rack und zurück; beide Größen merkt sich das Plugin getrennt.
@@ -20,7 +20,7 @@ Doppelklick: Grundwert, Mausrad), LEDs für wenige Auswahlwerte, kleine Fenster 
 Mausrad: weiter), Rechtsklick: das DAW-Menü (MIDI Learn). Panel und Fader zeigen immer dieselben Werte. Nochmal
 drücken: eingeklappt.
 
-![SUPERLOVA mit Fadern](docs/panel-faders.png)
+![SUPERLOVA mit Fadern](docs/panel-faders.jpg)
 
 
 ## Download
@@ -52,7 +52,7 @@ drücken: eingeklappt.
 - **Section-Zoom:** Auf den Namen einer Sektion klicken (unter der Maus erscheint eine Lupe) – sie kommt so groß wie
   möglich und scharf nach vorn, voll bedienbar. Zurück: das X, ESC, ein Klick daneben oder nochmal auf den Namen.
 
-![Section-Zoom](docs/zoom.png)
+![Section-Zoom](docs/zoom.jpg)
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW (MIDI Learn,
   Automation). **CC 74** verschiebt den Cutoff um die Reglerstellung herum, ohne ihn festzuhalten. Mod-Rad, Pitchbend,
   Aftertouch (auch polyphon), Sustain.
