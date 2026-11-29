@@ -3,8 +3,9 @@
 /* SUPERLOVA's face: the Supernova II rack as it stands (3000 x 830 units, scaled to the window), in lime:
  * every section where it is - the program modes, the arpeggiator, the vocoder, the display with its PAGE buttons and
  * its two data knobs, the keypad, part edit; the oscillators with their modulation matrix, the filter with its own,
- * the LFOs, the envelopes, the effects. The 4:3 button (part edit) lays it out for smaller screens (1964 x 1295): the
- * LFOs, envelopes, effects, keypad and part edit as a third row under the rest; again: back.
+ * the LFOs, the envelopes, the effects. It opens in 4:3 (1964 x 1295: the LFOs, envelopes, effects and keypad as a
+ * third row); the 4:3 button (part edit) changes to the long rack and back. FADERS folds out the palette under it: every
+ * important parameter on a fader, LED list or small window, without menus (as on JD-NEIN and SCHULTZ).
  *
  * It works the Supernova's way: a button chooses what the knobs reach (OSC 1 / 2 / 3, 1*3, 2*3, NOISE; a matrix
  * destination and source; LFO 1 / 2; ENV 1 / 2 / 3); each section's MENU puts its pages in the display (PAGE up / down,
@@ -185,6 +186,11 @@ private:
     bool faceCompact = false;
     std::thread upgrader;
     std::atomic<bool> abortUpgrade{ false };
+    /* (the thread leaves its picture here; the panel's tick takes it - no message posted that could outlive the plugin) */
+    std::atomic<juce::Image *> upgraded{ nullptr };
+    float upgradedScale = 0;
+    bool upgradedCompact = false;
+    void takeUpgrade();
     bool upgrading = false;
     juce::Point<float> c2(float x, float y) const { return { x + off.x, y + off.y }; }
     void place(juce::Component *c, juce::Rectangle<int> r);
@@ -201,6 +207,74 @@ private:
     void paintFace(juce::Graphics &, const juce::Image &coat, juce::Rectangle<float> coatArea);
 };
 
+/* ---------------------------------------------------------------- the fader palette (as on JD-NEIN and SCHULTZ) --- */
+/* under the rack, folded out with the FADERS button: every important parameter at once, no menus, no select buttons -
+   faders for values, LEDs for a few choices, small windows for long lists; it flows to the window's width */
+class PFader : public Control
+{
+public:
+    PFader(Shell &s, std::function<int()> t, juce::String l) : Control(s, std::move(t), std::move(l)) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    juce::Rectangle<float> track() const { return { (float)getWidth() * 0.5f - 2.5f, 16.0f, 5.0f, (float)getHeight() - 32.0f }; }
+    bool bare = false;                       /* (its cap lost long ago: the bare metal stem) */
+private:
+    float startV = 0;
+};
+
+class PLeds : public Control
+{
+public:
+    PLeds(Shell &s, int p, juce::String l, juce::StringArray n) : Control(s, [p] { return p; }, std::move(l)), names(std::move(n)) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    juce::StringArray names;
+    static constexpr float ROW = 19.0f;
+};
+
+class PSelect : public Control
+{
+public:
+    PSelect(Shell &s, std::function<int()> t, juce::String l, std::function<juce::String(float)> txt = {})
+        : Control(s, std::move(t), std::move(l)), textOf(std::move(txt)) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    std::function<juce::String(float)> textOf;
+    std::function<void(int)> onPick;         /* (a list that is no parameter: the matrix's choices) */
+    std::function<int()> current;
+    juce::StringArray items;
+};
+
+class Palette : public juce::Component
+{
+public:
+    explicit Palette(Shell &s);
+    void layout(float width, float height);  /* builds it for the panel's size: it takes the panel's place */
+    void paint(juce::Graphics &) override;
+    void tick();
+    float height() const { return h; }
+    Vfd vfd;                                 /* (the same display as the panel's) */
+    Button back, shape;                      /* PANEL: the rack again; 4:3 */
+private:
+    Shell &shell;
+    float w = 0, h = 0;
+    juce::Rectangle<float> head;
+    std::vector<std::unique_ptr<Control>> ctrls;
+    struct Band { juce::Rectangle<float> r; juce::String title; juce::Colour c; };
+    std::vector<Band> bands;
+    struct Label { juce::Point<float> at; juce::String s; };
+    std::vector<Label> labels;
+    std::vector<juce::Rectangle<float>> slots;
+    std::vector<juce::Colour> slotColour;
+    juce::Image bg;
+    float bgScale = 0;
+};
+
 /* the whole window */
 class Shell : public juce::Component, private juce::Timer
 {
@@ -209,8 +283,10 @@ public:
     ~Shell() override;
     SnProcessor &proc;
     int layoutW() const { return (int)panel.width(); }
-    int layoutH() const { return (int)panel.height(); }
+    int layoutH() const { return (int)panel.height(); }   /* (the palette takes the panel's place, at its size) */
     void setLayout(bool compact);
+    bool paletteOpen() const { return proc.uiPalette.load() == 1; }
+    void setPalette(bool open);
     std::function<void()> onLayout;          /* (the editor: its window's shape) */
 
     /* what the buttons have chosen */
@@ -247,6 +323,7 @@ public:
 
     void resized() override;
 
+    Palette palette;                         /* (made before the panel: under it when a section is zoomed) */
     PanelView panel;
     szoom::Driver zoom{ *this, panel, PanelView::W, PanelView::H, juce::Colour(0xffc3e236), juce::Colour(0xff151b07), &panel.sharp };
     std::unique_ptr<juce::TextEditor> nameEntry;

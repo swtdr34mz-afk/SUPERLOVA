@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
 /* The panel as a picture (for the README, the website, checking the look without a DAW):
- *   sn_render out.png [program] [scale] [layout: rack, 43] [zoom: a section's name]                                  */
+ *   sn_render out.png [program] [scale] [layout: rack, 43, rack+faders, 43+faders (the fader page)] [zoom: a section's name]                                  */
 #include "../../src/PluginEditor.h"
 #include <iostream>
 
@@ -11,12 +11,14 @@ int main(int argc, char **argv)
     juce::String out = argc > 1 ? argv[1] : "panel.png";
     int preset = argc > 2 ? juce::String(argv[2]).getIntValue() : 1;
     float scale = argc > 3 ? juce::String(argv[3]).getFloatValue() : 1.0f;
-    bool compact = argc > 4 && juce::String(argv[4]) == "43";
+    juce::String lay = argc > 4 ? juce::String(argv[4]) : juce::String("43");
+    bool compact = lay.startsWith("43"), faders = lay.endsWith("+faders");
     juce::String zoom = argc > 5 ? juce::String(argv[5]) : juce::String();
     {
         SnProcessor proc;
         proc.setCurrentProgram(preset);
         proc.uiLayout.store(compact ? 1 : 0);
+        proc.uiPalette.store(faders ? 1 : 0);
         SnEditor ed(proc);
         auto &shell = ed.getShell();
         shell.setTransform({});
@@ -28,6 +30,7 @@ int main(int argc, char **argv)
                 if (secs[(size_t)i].area == area) shell.zoom.zoomTo(i);   /* (not on screen: at once) */
         }
         shell.panel.tick();
+        shell.palette.tick();
         auto img = shell.createComponentSnapshot(shell.getLocalBounds(), true, scale);
         juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
         f.deleteFile();

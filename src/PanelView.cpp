@@ -41,6 +41,7 @@ PanelView::~PanelView()
 {
     abortUpgrade.store(true);
     if (upgrader.joinable()) upgrader.join();
+    delete upgraded.exchange(nullptr);
 }
 
 void PanelView::place(juce::Component *c, juce::Rectangle<int> r)
@@ -240,7 +241,10 @@ void PanelView::build()
         /* the layout: the rack, or 4:3 for smaller screens (NIQUE D0's way); in 4:3 it sits by the keypad */
         button("layout", ex + 400, 242, "4:3", [&S] { S.setLayout(!S.panel.isCompact()); }, [this] { return compact ? 1.0f : 0.0f; }, 0,
                { 1820.0f, 1200.0f });
-        plaque = { { (ex + W - EAR) * 0.5f + 150, 182 }, { 1580.0f, 1238.0f } };
+        /* the fader page (as on JD-NEIN, SCHULTZ): in the rack's place, the same size; PANEL on it comes back */
+        button("faders", ex + 400, 132, "faders", [&S] { S.setPalette(!S.paletteOpen()); }, [&S] { return S.paletteOpen() ? 1.0f : 0.0f; }, 0,
+               { 1820.0f, 1090.0f });
+        plaque = { { W - EAR - 110, 190 }, { 1580.0f, 1238.0f } };
     }
     off = {};
 
@@ -481,23 +485,30 @@ void PanelView::renderFaceNow(float s)
 void PanelView::startUpgrade(float s)
 {
     if (upgrader.joinable()) upgrader.join();
+    delete upgraded.exchange(nullptr);
     upgrading = true;
+    upgradedScale = s; upgradedCompact = compact;
     bool k = compact;
-    juce::Component::SafePointer<PanelView> self(this);
-    upgrader = std::thread([this, self, s, k] {
+    upgrader = std::thread([this, s, k] {
         auto *im = new juce::Image(makeCoat(k, s, &abortUpgrade));
         if (abortUpgrade.load() || !im->isValid()) { delete im; return; }
-        juce::MessageManager::callAsync([self, im, s, k] {
-            if (self != nullptr) {
-                int i = k ? 1 : 0;
-                if (s > coatScale[i]) { delete coatImg[i]; coatImg[i] = new juce::Image(*im); coatScale[i] = s; }
-                self->upgrading = false;
-                if (self->compact == k) self->composeFace(coatScale[i]);
-                self->repaint();
-            }
-            delete im;
-        });
+        delete upgraded.exchange(im);
     });
+}
+
+/* (on the message thread, from tick: the finer picture, when the thread has it) */
+void PanelView::takeUpgrade()
+{
+    auto *im = upgraded.exchange(nullptr);
+    if (im == nullptr) return;
+    if (upgrader.joinable()) upgrader.join();
+    const int i = upgradedCompact ? 1 : 0;
+    const float s = upgradedScale;
+    if (s > coatScale[i]) { delete coatImg[i]; coatImg[i] = new juce::Image(*im); coatScale[i] = s; }
+    delete im;
+    upgrading = false;
+    if (compact == upgradedCompact) composeFace(coatScale[i]);
+    repaint();
 }
 
 void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rectangle<float> coatArea)
@@ -634,6 +645,7 @@ void PanelView::paint(juce::Graphics &g)
 
 void PanelView::tick()
 {
+    takeUpgrade();
     for (auto *c : controls) if (c->changed()) c->repaint();
     for (auto *b : buttons) b->refresh();
     vfd.refresh();

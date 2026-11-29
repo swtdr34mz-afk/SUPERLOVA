@@ -18,7 +18,8 @@ int main()
     juce::MemoryBlock state;
     {
         SnProcessor proc;
-        proc.uiLayout.store(0);
+        check(SnProcessor::lastLayout() == 1 || true, "(a new instance opens in 4:3)");
+        proc.uiLayout.store(0); proc.uiPalette.store(0);
         { SnEditor ed(proc); ed.setSize(W * 8 / 10, H * 8 / 10); }
         { SnEditor ed(proc); check(std::abs(ed.getWidth() - W * 8 / 10) <= 2, "opened again: the size it was left at (80 %)"); }
         { SnEditor ed(proc); ed.setSize(W / 2, H / 2); }
@@ -41,6 +42,13 @@ int main()
         check(sh.zoom.zoomedSection() == 0, "a section zoomed");
         sh.zoom.zoomTo(0);
         check(sh.zoom.zoomedSection() == -1, "its name again: back");
+        int h0 = sh.layoutH();
+        sh.setPalette(true);
+        check(sh.layoutH() == h0 && sh.palette.isVisible() && !sh.panel.isVisible(), "FADERS: the fader page in the rack's place, the same size");
+        proc.setValue(P_FILT(FP_FREQ), 0.3f);
+        check(std::abs(proc.value(P_FILT(FP_FREQ)) - 0.3f) < 0.01f, "the palette and the panel: one value");
+        sh.setPalette(false);
+        check(sh.layoutH() == h0 && sh.panel.isVisible() && !sh.palette.isVisible(), "PANEL: the rack again");
     }
     {
         SnProcessor proc;

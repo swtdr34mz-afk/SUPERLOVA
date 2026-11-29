@@ -1,5 +1,14 @@
 # Changes
 
+## 0.2.0
+
+- **FADERS** (part edit): switches to a fader page, as on JD-NEIN and SCHULTZ - in the rack's lime, at the panel's own
+  size (the window does not grow), with the display on top and PANEL to switch back. Every important
+  parameter straight to hand, no menus: the three oscillators, ring mod and noise, the matrix (the same choice as the
+  panel's buttons), the filter, the three envelopes, both LFOs, voice, arpeggiator and effects. Faders for values, LEDs
+  for a few choices, small windows for long lists; right-click: the DAW's menu (MIDI learn).
+- Opens in 4:3 now (not so wide); the 4:3 button still switches to the long rack.
+
 ## 0.1.0
 
 - First version: the Supernova II's voice - three oscillators with HARDNESS, virtual SYNC, SYNC SKEW, FORMANT WIDTH and

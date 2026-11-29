@@ -55,6 +55,7 @@ SnProcessor::SnProcessor()
     uiScale.store(lastScale(false));
     uiScaleCompact.store(lastScale(true));
     uiLayout.store(lastLayout());
+    uiPalette.store(lastPalette());
     loadUserPresets();
     snapshotStored();
 }
@@ -71,16 +72,22 @@ float SnProcessor::lastScale(bool compact)
 }
 int SnProcessor::lastLayout()
 {
-    if (auto xml = juce::XmlDocument::parse(settingsFile())) return juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", 0));
+    if (auto xml = juce::XmlDocument::parse(settingsFile())) return juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", 1));
+    return 1;
+}
+int SnProcessor::lastPalette()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile())) return juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", 0));
     return 0;
 }
-void SnProcessor::rememberUi(float s, float sc, int layout)
+void SnProcessor::rememberUi(float s, float sc, int layout, int palette)
 {
     juce::XmlElement xml("SUPERLOVASETTINGS");
     if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
     xml.setAttribute("uiScale", (double)juce::jlimit(0.3f, 1.2f, s));
     xml.setAttribute("uiScaleCompact", (double)juce::jlimit(0.3f, 1.2f, sc));
     xml.setAttribute("uiLayout", layout);
+    xml.setAttribute("uiPalette", palette);
     settingsFile().getParentDirectory().createDirectory();
     xml.writeTo(settingsFile());
 }
@@ -322,6 +329,7 @@ void SnProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiScaleCompact", (double)uiScaleCompact.load());
     xml->setAttribute("uiLayout", uiLayout.load());
+    xml->setAttribute("uiPalette", uiPalette.load());
     copyXmlToBinary(*xml, dest);
 }
 
@@ -333,6 +341,7 @@ void SnProcessor::setStateInformation(const void *data, int size)
     uiScale.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale(false))));
     uiScaleCompact.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScaleCompact", (double)lastScale(true))));
     uiLayout.store(juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", lastLayout())));
+    uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
     comparing = false;
     std::vector<float> v;
