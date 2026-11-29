@@ -1,0 +1,345 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include <cmath>
+
+/* ------------------------------------------------------------------------------- parameters --- */
+juce::String snValueText(int i, float v)
+{
+    char t[48];
+    sn_value_text(i, v, t, (int)sizeof t);
+    return juce::String(t);
+}
+
+/* (settings of the instrument, not of the sound: a new program keeps them) */
+static bool instrumentParam(int i) { return i >= P_INSTRUMENT; }
+
+juce::AudioProcessorValueTreeState::ParameterLayout SnProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    std::vector<float> def((size_t)SN_NPARAM);
+    sn_preset_values(1, def.data());          /* (a new instance opens with the first program after INIT) */
+    for (int i = 0; i < SN_NPARAM; i++) {
+        const sn_param_t *d = sn_param_info(i);
+        juce::ParameterID id{ d->id, 1 };
+        float dv = instrumentParam(i) ? d->def : def[(size_t)i];
+        if (d->kind == PK_CHOICE || d->kind == PK_SWITCH) {
+            juce::StringArray ch;
+            for (int k = 0; k < d->count; k++) ch.add(d->choice[k]);
+            if (i >= P_OSC(0, 0) && i < P_RING(0, 0) && (i - P_OSC(0, 0)) % OP_COUNT == OP_SEMI)
+                for (int k = 0; k < d->count; k++) ch.set(k, snValueText(i, (float)k));
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d->name, ch, (int)std::lround(dv)));
+        } else {
+            layout.add(std::make_unique<juce::AudioParameterFloat>(
+                id, d->name, juce::NormalisableRange<float>(0.0f, 1.0f), dv,
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return snValueText(i, v); })));
+        }
+    }
+    return layout;
+}
+
+SnProcessor::SnProcessor()
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts(*this, nullptr, "SUPERLOVA", createLayout())
+{
+    for (int i = 0; i < SN_NPARAM; i++) {
+        params.push_back(apvts.getParameter(paramId(i)));
+        raw.push_back(apvts.getRawParameterValue(paramId(i)));
+        sent[i] = -1.0f;
+    }
+    for (auto &l : lfoShown) l.store(0);
+    for (auto &k : keyDown) k.store(false);
+    engine = sn_new(44100.0f);
+    program = 1;
+    uiScale.store(lastScale(false));
+    uiScaleCompact.store(lastScale(true));
+    uiLayout.store(lastLayout());
+    loadUserPresets();
+    snapshotStored();
+}
+
+static juce::File settingsFile()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPERLOVA").getChildFile("settings.xml");
+}
+float SnProcessor::lastScale(bool compact)
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile()))
+        return (float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute(compact ? "uiScaleCompact" : "uiScale", compact ? 0.6 : 0.5));
+    return compact ? 0.6f : 0.5f;
+}
+int SnProcessor::lastLayout()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile())) return juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", 0));
+    return 0;
+}
+void SnProcessor::rememberUi(float s, float sc, int layout)
+{
+    juce::XmlElement xml("SUPERLOVASETTINGS");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    xml.setAttribute("uiScale", (double)juce::jlimit(0.3f, 1.2f, s));
+    xml.setAttribute("uiScaleCompact", (double)juce::jlimit(0.3f, 1.2f, sc));
+    xml.setAttribute("uiLayout", layout);
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
+}
+
+SnProcessor::~SnProcessor() { sn_free(engine); }
+
+bool SnProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    auto out = layouts.getMainOutputChannelSet();
+    return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
+}
+
+void SnProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+{
+    const juce::ScopedLock sl(stateLock);
+    scratch.assign((size_t)juce::jmax(samplesPerBlock, 4096), 0.0f);
+    sn_set_rate(engine, (float)sampleRate);
+    for (int i = 0; i < SN_NPARAM; i++) sent[i] = -1.0f;
+    sendParams(true);
+}
+
+void SnProcessor::sendParams(bool all)
+{
+    for (int i = 0; i < SN_NPARAM; i++) {
+        float v = raw[(size_t)i]->load();
+        if (all || v != sent[i]) { sn_param(engine, i, v); sent[i] = v; }
+    }
+}
+
+void SnProcessor::setValue(int i, float v)
+{
+    auto *p = params[(size_t)i];
+    p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(0.0f, sn_param_max(i), v)));
+}
+
+void SnProcessor::uiNote(int note, float vel)
+{
+    const juce::SpinLock::ScopedLockType sl(uiLock);
+    if (uiEvents.size() < 128) uiEvents.push_back({ 0, note, vel });
+}
+void SnProcessor::uiWheel(float v)
+{
+    const juce::SpinLock::ScopedLockType sl(uiLock);
+    if (uiEvents.size() < 128) uiEvents.push_back({ 1, 0, v });
+}
+void SnProcessor::uiBend(float v)
+{
+    const juce::SpinLock::ScopedLockType sl(uiLock);
+    if (uiEvents.size() < 128) uiEvents.push_back({ 2, 0, v });
+}
+
+/* ------------------------------------------------------------------------------------ MIDI --- */
+void SnProcessor::handleMidi(const juce::MidiMessage &m)
+{
+    if (m.isNoteOn()) { sn_note_on(engine, m.getNoteNumber(), m.getFloatVelocity()); keyDown[m.getNoteNumber() & 127].store(true); midiActivity.store(1); }
+    else if (m.isNoteOff()) { sn_note_off(engine, m.getNoteNumber()); keyDown[m.getNoteNumber() & 127].store(false); }
+    else if (m.isPitchWheel()) { float b = (float)(m.getPitchWheelValue() - 8192) / 8192.0f; sn_bend(engine, b); bendShown.store(b); }
+    else if (m.isChannelPressure()) { float p = (float)m.getChannelPressureValue() / 127.0f; sn_pressure(engine, p); pressShown.store(p); }
+    else if (m.isAftertouch()) sn_poly_pressure(engine, m.getNoteNumber(), (float)m.getAfterTouchValue() / 127.0f);
+    else if (m.isController()) {
+        int cc = m.getControllerNumber(), v = m.getControllerValue();
+        if (cc == 1) { sn_modwheel(engine, (float)v / 127.0f); wheelShown.store((float)v / 127.0f); }
+        else if (cc == 64) sn_sustain(engine, v >= 64);
+        else if (cc == 74) sn_brightness(engine, (float)v / 127.0f);   /* (around the cutoff knob: never holds it) */
+        else if (cc == 120 || cc == 123) { sn_all_off(engine); for (auto &k : keyDown) k.store(false); }
+    } else if (m.isAllNotesOff()) sn_all_off(engine);
+}
+
+void SnProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const juce::ScopedTryLock sl(stateLock);
+    int n = buffer.getNumSamples();
+    if (!sl.isLocked()) { buffer.clear(); return; }
+    sendParams(false);
+    sn_solo(engine, solo.load());
+    if (panicRequest.exchange(0)) { sn_all_off(engine); for (auto &k : keyDown) k.store(false); }
+    /* the host's tempo and place (the arpeggiator, the synced LFOs and delay) */
+    double bpm = 0, ppq = 0; bool playing = false;
+    if (auto *ph = getPlayHead())
+        if (auto pos = ph->getPosition()) {
+            if (auto b = pos->getBpm()) bpm = *b;
+            if (auto q = pos->getPpqPosition()) ppq = *q;
+            playing = pos->getIsPlaying();
+        }
+    hostBpm = bpm;
+    sn_transport(engine, bpm, ppq, playing ? 1 : 0);
+    {
+        const juce::SpinLock::ScopedTryLockType ul(uiLock);
+        if (ul.isLocked()) {
+            for (auto &e : uiEvents) {
+                if (e.type == 0) {
+                    if (e.v > 0) { sn_note_on(engine, e.a, e.v); keyDown[e.a & 127].store(true); }
+                    else { sn_note_off(engine, e.a); keyDown[e.a & 127].store(false); }
+                } else if (e.type == 1) { sn_modwheel(engine, e.v); wheelShown.store(e.v); }
+                else { sn_bend(engine, e.v); bendShown.store(e.v); }
+            }
+            uiEvents.clear();
+        }
+    }
+    float *l = buffer.getWritePointer(0);
+    float *r = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+    if (!r) { if (scratch.size() < (size_t)n) scratch.resize((size_t)n); r = scratch.data(); }
+    int pos = 0;
+    for (const auto meta : midi) {
+        int at = juce::jlimit(0, n, meta.samplePosition);
+        if (at > pos) { sn_render(engine, l + pos, r + pos, at - pos); pos = at; }
+        handleMidi(meta.getMessage());
+    }
+    if (pos < n) sn_render(engine, l + pos, r + pos, n - pos);
+    if (buffer.getNumChannels() == 1) for (int i = 0; i < n; i++) l[i] = 0.5f * (l[i] + r[i]);
+    for (int c = 2; c < buffer.getNumChannels(); c++) buffer.clear(c, 0, n);
+    meter.store(sn_level(engine));
+    voices.store(sn_active(engine));
+    overload.store(sn_overload(engine));
+    polyLimit.store(sn_poly_limit(engine));
+    arpStep.store(sn_arp_step(engine));
+    for (int k = 0; k < SN_NLFO; k++) lfoShown[k].store(sn_lfo_now(engine, k));
+}
+
+/* -------------------------------------------------------------------------------- programs --- */
+void SnProcessor::programValues(int index, std::vector<float> &v)
+{
+    v.resize((size_t)SN_NPARAM);
+    if (index < SN_NPRESETS) sn_preset_values(index, v.data());
+    else if (index - SN_NPRESETS < (int)userPresets.size()) v = userPresets[(size_t)(index - SN_NPRESETS)].v;
+    else sn_preset_values(0, v.data());
+}
+
+void SnProcessor::setCurrentProgram(int index)
+{
+    if (index < 0 || index >= getNumPrograms()) return;
+    program = index;
+    comparing = false;
+    std::vector<float> v;
+    programValues(index, v);
+    for (int i = 0; i < SN_NPARAM; i++) {
+        if (instrumentParam(i)) continue;
+        auto *p = params[(size_t)i];
+        p->setValueNotifyingHost(p->convertTo0to1(v[(size_t)i]));
+    }
+    snapshotStored();
+    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+}
+
+void SnProcessor::snapshotStored()
+{
+    stored.resize((size_t)SN_NPARAM);
+    for (int i = 0; i < SN_NPARAM; i++) stored[(size_t)i] = value(i);
+}
+
+bool SnProcessor::edited() const
+{
+    if (stored.size() != (size_t)SN_NPARAM) return false;
+    for (int i = 0; i < P_INSTRUMENT; i++) if (std::abs(value(i) - stored[(size_t)i]) > 1e-4f) return true;
+    return false;
+}
+
+void SnProcessor::toggleCompare()
+{
+    if (!comparing) {
+        edits.resize((size_t)SN_NPARAM);
+        for (int i = 0; i < SN_NPARAM; i++) edits[(size_t)i] = value(i);
+        for (int i = 0; i < P_INSTRUMENT; i++) setValue(i, stored[(size_t)i]);
+        comparing = true;
+    } else {
+        for (int i = 0; i < P_INSTRUMENT; i++) setValue(i, edits[(size_t)i]);
+        comparing = false;
+    }
+}
+
+void SnProcessor::copyOsc(int from, int to)
+{
+    if (from == to || from < 0 || to < 0 || from >= SN_NOSC || to >= SN_NOSC) return;
+    for (int p = 0; p < OP_COUNT; p++) setValue(P_OSC(to, p), value(P_OSC(from, p)));
+}
+
+const juce::String SnProcessor::getProgramName(int index)
+{
+    if (index >= 0 && index < SN_NPRESETS) return SN_PRESETS[index].name;
+    if (index >= SN_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - SN_NPRESETS)].name;
+    return {};
+}
+
+juce::File SnProcessor::presetFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPERLOVA").getChildFile("Programs");
+}
+
+void SnProcessor::loadUserPresets()
+{
+    userPresets.clear();
+    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.slova");
+    files.sort();
+    std::vector<float> def((size_t)SN_NPARAM);
+    sn_preset_values(0, def.data());
+    for (auto &f : files)
+        if (auto xml = juce::XmlDocument::parse(f)) {
+            if (!xml->hasTagName("SUPERLOVAPROGRAM")) continue;
+            UserPreset u;
+            u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
+            u.v.resize((size_t)SN_NPARAM);
+            /* (by the parameters' ids: a later version's new parameters take INIT's values) */
+            for (int i = 0; i < SN_NPARAM; i++)
+                u.v[(size_t)i] = juce::jlimit(0.0f, sn_param_max(i), (float)xml->getDoubleAttribute(sn_param_info(i)->id, def[(size_t)i]));
+            userPresets.push_back(std::move(u));
+        }
+}
+
+int SnProcessor::savePreset(const juce::String &name)
+{
+    auto clean = name.trim().substring(0, 16);
+    if (clean.isEmpty()) return -1;
+    juce::XmlElement xml("SUPERLOVAPROGRAM");
+    xml.setAttribute("name", clean);
+    xml.setAttribute("version", 1);
+    for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(sn_param_info(i)->id, (double)value(i));
+    auto folder = presetFolder();
+    folder.createDirectory();
+    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".slova"))) return -1;
+    loadUserPresets();
+    for (size_t i = 0; i < userPresets.size(); i++)
+        if (userPresets[i].name == clean) {
+            program = SN_NPRESETS + (int)i;
+            comparing = false;
+            snapshotStored();
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            return program;
+        }
+    return -1;
+}
+
+/* ----------------------------------------------------------------------------------- state --- */
+void SnProcessor::getStateInformation(juce::MemoryBlock &dest)
+{
+    auto state = apvts.copyState();
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    xml->setAttribute("program", program);
+    xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("uiScaleCompact", (double)uiScaleCompact.load());
+    xml->setAttribute("uiLayout", uiLayout.load());
+    copyXmlToBinary(*xml, dest);
+}
+
+void SnProcessor::setStateInformation(const void *data, int size)
+{
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    if (!xml || !xml->hasTagName(apvts.state.getType())) return;
+    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 1));
+    uiScale.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale(false))));
+    uiScaleCompact.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScaleCompact", (double)lastScale(true))));
+    uiLayout.store(juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", lastLayout())));
+    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    comparing = false;
+    std::vector<float> v;
+    programValues(program, v);
+    stored = v;
+}
+
+juce::AudioProcessorEditor *SnProcessor::createEditor() { return new SnEditor(*this); }
+
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new SnProcessor(); }
