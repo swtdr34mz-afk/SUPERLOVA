@@ -67,8 +67,8 @@ static juce::File settingsFile()
 float SnProcessor::lastScale(bool compact)
 {
     if (auto xml = juce::XmlDocument::parse(settingsFile()))
-        return (float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute(compact ? "uiScaleCompact" : "uiScale", compact ? 0.6 : 0.5));
-    return compact ? 0.6f : 0.5f;
+        return (float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute(compact ? "uiScaleCompact" : "uiScale", compact ? 1.0 : 1.2));
+    return compact ? 1.0f : 1.2f;   /* (never set: as large as the screen allows - the editor keeps it inside the screen) */
 }
 int SnProcessor::lastLayout()
 {

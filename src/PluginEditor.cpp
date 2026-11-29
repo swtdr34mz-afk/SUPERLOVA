@@ -57,7 +57,8 @@ Fonts &Fonts::get()
 }
 void Fonts::release() { delete fonts; fonts = nullptr; }
 UiResources::~UiResources() { Fonts::release(); sn_art::releaseCaches(); releasePanelImages(); }
-juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h)).withExtraKerningFactor(0.01f); }
+/* (the panel's print a size up from the original's, so it reads at the window's size - users found it too small) */
+juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h * 1.15f)).withExtraKerningFactor(0.01f); }
 juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(title).withHeight(h)).withExtraKerningFactor(0.0f); }
 juce::Font Fonts::text(float h) const { return juce::Font(juce::FontOptions(ui).withHeight(h)).withExtraKerningFactor(0.03f); }
 
@@ -298,7 +299,8 @@ void Vfd::paint(juce::Graphics &g)
     const Colour on(0xff8aa2ff), glow(0x407c95ff), offc(0x0e8aa2ff);
     for (int row = 0; row < 2; row++)
         for (int col = 0; col < COLS; col++) {
-            juce::juce_wchar ch = shownLines[row][col];
+            /* (before the first refresh the lines are empty: blanks, not whatever lies past their end) */
+            juce::juce_wchar ch = col < shownLines[row].length() ? shownLines[row][col] : (juce::juce_wchar)' ';
             if (ch < 32 || ch > 126) ch = '?';
             const uint8_t *bits = F57[ch - 32];
             float x0 = r.getX() + padX + (float)col * cw, y0 = r.getY() + padY + (float)row * lh + dh * 0.5f;
