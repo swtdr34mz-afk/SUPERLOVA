@@ -52,7 +52,9 @@ SnProcessor::SnProcessor()
     for (auto &k : keyDown) k.store(false);
     engine = sn_new(44100.0f);
     program = 1;
-    uiScale.store(lastScale());
+    uiScale.store(lastScale(false));
+    uiScaleCompact.store(lastScale(true));
+    uiLayout.store(lastLayout());
     loadUserPresets();
     snapshotStored();
 }
@@ -61,17 +63,24 @@ static juce::File settingsFile()
 {
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPERLOVA").getChildFile("settings.xml");
 }
-float SnProcessor::lastScale()
+float SnProcessor::lastScale(bool compact)
 {
     if (auto xml = juce::XmlDocument::parse(settingsFile()))
-        return (float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScale", 0.5));
-    return 0.5f;
+        return (float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute(compact ? "uiScaleCompact" : "uiScale", compact ? 0.6 : 0.5));
+    return compact ? 0.6f : 0.5f;
 }
-void SnProcessor::rememberUi(float s)
+int SnProcessor::lastLayout()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile())) return juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", 0));
+    return 0;
+}
+void SnProcessor::rememberUi(float s, float sc, int layout)
 {
     juce::XmlElement xml("SUPERLOVASETTINGS");
     if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
     xml.setAttribute("uiScale", (double)juce::jlimit(0.3f, 1.2f, s));
+    xml.setAttribute("uiScaleCompact", (double)juce::jlimit(0.3f, 1.2f, sc));
+    xml.setAttribute("uiLayout", layout);
     settingsFile().getParentDirectory().createDirectory();
     xml.writeTo(settingsFile());
 }
@@ -311,6 +320,8 @@ void SnProcessor::getStateInformation(juce::MemoryBlock &dest)
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
     xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("uiScaleCompact", (double)uiScaleCompact.load());
+    xml->setAttribute("uiLayout", uiLayout.load());
     copyXmlToBinary(*xml, dest);
 }
 
@@ -319,7 +330,9 @@ void SnProcessor::setStateInformation(const void *data, int size)
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 1));
-    uiScale.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale())));
+    uiScale.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale(false))));
+    uiScaleCompact.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScaleCompact", (double)lastScale(true))));
+    uiLayout.store(juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", lastLayout())));
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
     comparing = false;
     std::vector<float> v;

@@ -324,14 +324,34 @@ void Vfd::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails
 }
 
 /* ------------------------------------------------------------------------------------ shell --- */
-Shell::Shell(SnProcessor &p) : proc(p), panel(*this), keys(*this)
+Shell::Shell(SnProcessor &p) : proc(p), panel(*this)
 {
-    setSize(W, H);
     addAndMakeVisible(panel);
-    addAndMakeVisible(keys);
-    panel.setBounds(0, 0, W, (int)PanelView::PH);
-    keys.setBounds(0, (int)PanelView::PH, W, H - (int)PanelView::PH);
+    panel.setLayout(proc.uiLayout.load() == 1);
+    zoom.setPanelSize(panel.width(), panel.height());
+    zoom.setSections(panel.zoomSections());
+    setSize(layoutW(), layoutH());
+    zoom.resized();
     startTimerHz(30);
+}
+
+void Shell::setLayout(bool compact)
+{
+    zoom.zoomTo(-1);
+    closeMenu();
+    panel.setLayout(compact);
+    proc.uiLayout.store(compact ? 1 : 0);
+    zoom.setPanelSize(panel.width(), panel.height());
+    zoom.setSections(panel.zoomSections());
+    setSize(layoutW(), layoutH());
+    zoom.resized();
+    if (onLayout) onLayout();
+}
+
+void Shell::resized()
+{
+    panel.setBounds(panel.getBounds().withSize((int)panel.width(), (int)panel.height()));
+    zoom.resized();
 }
 Shell::~Shell() { stopTimer(); }
 
@@ -571,70 +591,36 @@ void Shell::dataStep(int which, int d, bool fine)
     if (menu == M_NONE) { lastTouched = p; touchedAt = juce::Time::getMillisecondCounter(); }
 }
 
-/* ------------------------------------------------------------------------------------- zoom --- */
-void Shell::zoomTo(juce::Rectangle<float> r, bool instant)
-{
-    zoomRect = r; zoomTarget = 1.0f; keys.setVisible(false);
-    if (instant) { zoomT = 1.0f; applyZoom(); }
-}
-void Shell::unzoom() { zoomTarget = 0.0f; }
-
-void Shell::applyZoom()
-{
-    float t = zoomT * zoomT * (3.0f - 2.0f * zoomT);
-    if (t <= 0.0001f) { panel.setTransform({}); keys.setVisible(true); return; }
-    auto r = zoomRect.expanded(16.0f);
-    float z = juce::jmin((float)W / r.getWidth(), (float)H / r.getHeight());
-    float s = 1.0f + (z - 1.0f) * t;
-    float cx = r.getCentreX(), cy = r.getCentreY();
-    float tx = (float)W * 0.5f - cx * s, ty = (float)H * 0.5f - cy * s;
-    panel.setTransform(juce::AffineTransform::scale(s).translated(tx * t, ty * t));
-    repaint();
-}
-
-void Shell::mouseDown(const juce::MouseEvent &) { if (zoomed()) unzoom(); }
-
-void Shell::paintOverChildren(juce::Graphics &g)
-{
-    if (zoomT <= 0.001f) return;
-    /* the rest of the rack, dimmed */
-    auto tr = panel.getTransform();
-    auto r = zoomRect.transformedBy(tr);
-    juce::RectangleList<float> rest(getLocalBounds().toFloat());
-    rest.subtract(r);
-    g.setColour(Colour(0xff000000).withAlpha(0.72f * zoomT));
-    g.fillRectList(rest);
-}
-
-void Shell::timerCallback()
-{
-    float want = zoomTarget;
-    if (std::abs(zoomT - want) > 0.001f) {
-        zoomT += (want > zoomT ? 1.0f : -1.0f) * 0.16f;
-        zoomT = juce::jlimit(0.0f, 1.0f, zoomT);
-        applyZoom();
-    }
-    panel.tick();
-    if (keys.isVisible()) keys.refresh();
-}
+void Shell::timerCallback() { panel.tick(); }
 
 /* ----------------------------------------------------------------------------------- editor --- */
 SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
 {
-    const float s = juce::jlimit(0.3f, 1.2f, proc.uiScale.load());
     addAndMakeVisible(shell);
     setResizable(true, true);
-    getConstrainer()->setFixedAspectRatio((double)Shell::W / Shell::H);
-    setResizeLimits((int)(Shell::W * 0.3f), (int)(Shell::H * 0.3f), (int)(Shell::W * 1.2f), (int)(Shell::H * 1.2f));
-    ready = true;
-    setSize((int)std::lround(Shell::W * s), (int)std::lround(Shell::H * s));
+    shell.onLayout = [this] { fitLayout(); };
+    fitLayout();
 }
 
-SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load()); }
+/* the window's shape for the layout (the rack, or 4:3), at the scale kept for it */
+void SnEditor::fitLayout()
+{
+    const bool compact = proc.uiLayout.load() == 1;
+    const float W = (float)shell.layoutW(), H = (float)shell.layoutH();
+    const float s = juce::jlimit(0.3f, compact ? 1.0f : 1.2f, compact ? proc.uiScaleCompact.load() : proc.uiScale.load());
+    ready = false;
+    getConstrainer()->setFixedAspectRatio((double)W / H);
+    setResizeLimits((int)(W * 0.3f), (int)(H * 0.3f), (int)(W * (compact ? 1.0f : 1.2f)), (int)(H * (compact ? 1.0f : 1.2f)));
+    ready = true;
+    setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    resized();
+}
+
+SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load(), proc.uiScaleCompact.load(), proc.uiLayout.load()); }
 
 void SnEditor::resized()
 {
-    float s = (float)getWidth() / (float)Shell::W;
+    float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));
-    if (ready) proc.uiScale.store(s);
+    if (ready) (proc.uiLayout.load() == 1 ? proc.uiScaleCompact : proc.uiScale).store(s);
 }

@@ -11,6 +11,12 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 / Standalone for Linux.
 
 ![SUPERLOVA](docs/panel.png)
 
+Der **4:3**-Taster (in *part edit*) legt das Panel für kleinere Bildschirme um: LFOs, Hüllkurven, Effekte und das
+Keypad kommen als dritte Reihe unter den Rest, *part edit* in die Lücke neben der Filter-Modulation; nochmal drücken:
+zurück zum Rack. Beide Größen merkt sich das Plugin getrennt.
+
+![SUPERLOVA, 4:3](docs/panel-4x3.png)
+
 ## Download
 
 [Releases](https://github.com/swtdr34mz-afk/SUPERLOVA/releases) → the newest → **SUPERLOVA-Windows.zip**,
@@ -37,7 +43,10 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 / Standalone for Linux.
   obere und untere Zeile. Ohne Menü: oberer data-Knopf = Programm wählen, unterer = zuletzt bewegter Parameter.
 - **Programme:** Keypad (drei Ziffern, -1 / +1, *bank* A = Werk / U = eigene), **find** = Liste, **write** = speichern
   (Dokumente/SUPERLOVA/Programs), **compare** = gespeicherte Fassung gegen die bearbeitete. Klick aufs Display: Liste.
-- **Zoom:** Auf den Namen einer Sektion klicken – sie füllt das Fenster. Klick daneben: zurück.
+- **Section-Zoom:** Auf den Namen einer Sektion klicken (unter der Maus erscheint eine Lupe) – sie kommt so groß wie
+  möglich und scharf nach vorn, voll bedienbar. Zurück: das X, ESC, ein Klick daneben oder nochmal auf den Namen.
+
+![Section-Zoom](docs/zoom.png)
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW (MIDI Learn,
   Automation). **CC 74** verschiebt den Cutoff um die Reglerstellung herum, ohne ihn festzuhalten. Mod-Rad, Pitchbend,
   Aftertouch (auch polyphon), Sustain.

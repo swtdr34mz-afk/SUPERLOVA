@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
-/* The rack: the Supernova II's front, every section where it stands, in lime lacquer with metal flake in it. The coat,
- * the print, the frames, the knobs' scales, the jacks and the rack ears are one picture (drawn again only when the
- * window grows); the knobs, the buttons and the VFD are drawn as they change. */
+/* The rack: the Supernova II's front, every section where it stands, in lime lacquer with metal flake in it - or, in
+ * 4:3, the right half (LFOs, envelopes, effects, keypad, part edit) as a third row under the left. The coat, the print,
+ * the frames, the knobs' scales, the jacks and the rack ears are one picture (drawn again only when the window grows;
+ * under a section zoom the section is drawn again on its own, sharp); the knobs, the buttons and the VFD are drawn as
+ * they change. */
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include "Art.h"
@@ -18,15 +20,20 @@ const Colour C_COAT(0xffc3e236), C_INK(0xff151b07), C_RED(0xffbd1a10), C_MAG(0xf
     C_TEAL(0xff075a80), C_BLUE(0xff1c3994), C_GREEN(0xff1d5016), C_ORANGE(0xffbb3606);
 constexpr float EAR = 92.0f;
 constexpr float KD = 76.0f, KS = 66.0f;          /* the knobs: big, small */
-juce::Image *coatImg = nullptr;
-float coatScale = 0;
+juce::Image *coatImg[2] = { nullptr, nullptr };
+float coatScale[2] = { 0, 0 };
+/* 4:3: the right half's parts move by these (LFOs, envelopes, effects; keypad and part edit) */
+const juce::Point<float> OFF_LOW(-1560.0f, 465.0f), OFF_KEYS(-442.0f, 861.0f);
 } // namespace
 
-void sn_ui::releasePanelImages() { delete coatImg; coatImg = nullptr; coatScale = 0; }
+void sn_ui::releasePanelImages()
+{
+    for (int k = 0; k < 2; k++) { delete coatImg[k]; coatImg[k] = nullptr; coatScale[k] = 0; }
+}
 
 PanelView::PanelView(Shell &s) : vfd(s), shell(s)
 {
-    setSize(Shell::W, (int)PH);
+    setSize((int)W, (int)H);
     build();
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
 }
@@ -36,23 +43,32 @@ PanelView::~PanelView()
     if (upgrader.joinable()) upgrader.join();
 }
 
+void PanelView::place(juce::Component *c, juce::Rectangle<int> r)
+{
+    placed.push_back({ c, { r, r.translated((int)std::lround(off.x), (int)std::lround(off.y)) } });
+    c->setBounds(r);
+}
+
 Knob *PanelView::knob(std::function<int()> t, const juce::String &label, float x, float y, float d, Colour c, bool centreDot)
 {
     auto *k = new Knob(shell, std::move(t), label, d);
     owned.emplace_back(k); addAndMakeVisible(k); controls.push_back(k);
     int size = (int)(d + 30);
-    k->setBounds((int)std::lround(x - (float)size * 0.5f), (int)std::lround(y - (float)size * 0.5f), size, size);
-    dots.push_back({ { x, y }, d * 0.5f + 13.0f, c, centreDot });
+    place(k, { (int)std::lround(x - (float)size * 0.5f), (int)std::lround(y - (float)size * 0.5f), size, size });
+    dots.push_back({ { { x, y }, c2(x, y) }, d * 0.5f + 13.0f, c, centreDot });
     if (label.isNotEmpty()) text(x, y + d * 0.5f + 27.0f, label, 18.0f, C_INK);
     return k;
 }
 
 Button *PanelView::button(const juce::String &name, float x, float y, const juce::String &label, std::function<void()> press,
-                          std::function<float()> lit, int labelPos)
+                          std::function<float()> lit, int labelPos, juce::Point<float> at43)
 {
+    /* (at43: its own place in 4:3, where the part's offset is not enough) */
+    auto keep = off;
+    if (at43.x >= 0) off = at43 - juce::Point<float>(x, y);
     auto *b = new Button(name);
     owned.emplace_back(b); addAndMakeVisible(b); buttons.push_back(b);
-    b->setBounds((int)std::lround(x - 50), (int)std::lround(y - 50), 100, 100);
+    place(b, { (int)std::lround(x - 50), (int)std::lround(y - 50), 100, 100 });
     b->onPress = std::move(press);
     b->lit = std::move(lit);
     if (label.isNotEmpty()) {
@@ -60,17 +76,44 @@ Button *PanelView::button(const juce::String &name, float x, float y, const juce
         else if (labelPos == 1) text(x + 30.0f, y + 6.0f, label, 17.0f, C_INK, 0);
         else text(x, y - 28.0f, label, 17.0f, C_INK);
     }
+    off = keep;
     return b;
 }
 
-void PanelView::section(juce::Rectangle<float> r, const juce::String &name, float tx, float ty, Colour c, float size, bool shaded)
+void PanelView::section(juce::Rectangle<float> r, const juce::String &name, float tx, float ty, Colour c, float size, bool shaded,
+                        juce::Rectangle<float> rc)
 {
-    frames.push_back({ r, shaded ? 1 : 0 });
+    if (rc.isEmpty()) rc = r + off;
+    frames.push_back({ { r, rc }, shaded ? 1 : 0 });
     if (name.isNotEmpty()) {
         text(tx, ty, name, size, c, 0, true, 0.0f);
-        float w = juce::GlyphArrangement::getStringWidth(Fonts::get().heading(size), name);
-        sections.push_back({ r, juce::Rectangle<float>(tx - 6, ty - size * 0.8f, w + 12, size * 1.1f), name });
+        /* (its name: where a click zooms - and room for the magnifier after it) */
+        auto tab = szoom::tabFor(name, Fonts::get().heading(size), tx, ty - size * 0.82f, size * 1.05f);
+        sections.push_back({ { r, rc }, { tab, tab + off }, name });
     }
+}
+
+std::vector<szoom::Section> PanelView::zoomSections() const
+{
+    std::vector<szoom::Section> v;
+    for (auto &x : sections) v.push_back({ x.r.at(compact), x.title.at(compact) });
+    return v;
+}
+
+juce::Rectangle<float> PanelView::sectionArea(const juce::String &name) const
+{
+    for (auto &x : sections) if (x.name.equalsIgnoreCase(name)) return x.r.at(compact);
+    return {};
+}
+
+void PanelView::setLayout(bool k)
+{
+    compact = k;
+    for (auto &p : placed) p.c->setBounds(p.r.at(k));
+    setSize((int)width(), (int)height());
+    face = {};
+    faceScale = 0;
+    repaint();
 }
 
 /* ----------------------------------------------------------------------------------- layout --- */
@@ -121,7 +164,8 @@ void PanelView::build()
             button(names[k], x, 78, names[k], f, l);
         }
         text(mx + 50 + 2 * 84 + 42, 40, "demo tracks", 15.0f, C_TEAL);
-        lines.push_back({ { mx + 50 + 2 * 84 - 6, 48, mx + 50 + 3 * 84 + 6, 48 }, 1.4f, C_TEAL });
+        juce::Line<float> l(mx + 50 + 2 * 84 - 6, 48, mx + 50 + 3 * 84 + 6, 48);
+        lines.push_back({ { l, l }, 1.4f, C_TEAL });
     }
     /* ---------------------------------------------------------------- the arpeggiator */
     section({ mx, 153, 520, 192 }, "Arpeggiator", mx + 18, 192, C_MAG, 28.0f);
@@ -146,6 +190,7 @@ void PanelView::build()
     button("page up", px + 40, 122, {}, [&S] { S.stepPage(-1); }, [] { return 0.0f; });
     button("page down", px + 40, 210, {}, [&S] { S.stepPage(1); }, [] { return 0.0f; });
     text(px + 40, 88, "page", 17.0f, C_INK);
+    arrows = { { px + 40, 0 }, { px + 40, 0 } };
 
     /* ---------------------------------------------------------------- the display, its data knobs */
     float dx = px + 80;
@@ -153,20 +198,21 @@ void PanelView::build()
     text(dx + 395, 66, "S U P E R L O V A", 34.0f, C_INK, 1, true, 0.0f);
     text(dx + 395, 94, "p o l y p h o n i c   s y n t h e s i z e r", 15.0f, C_INK);
     addAndMakeVisible(vfd);
-    vfd.setBounds((int)(dx + 28), 122, 620, 150);
-    frames.push_back({ { dx + 18, 112, 640, 170 }, 2 });
+    place(&vfd, { (int)(dx + 28), 122, 620, 150 });
+    frames.push_back({ { { dx + 18, 112, 640, 170 }, { dx + 18, 112, 640, 170 } }, 2 });
     {
         auto *up = new DataKnob(S, 0, 64), *dn = new DataKnob(S, 1, 64);
         owned.emplace_back(up); owned.emplace_back(dn);
         addAndMakeVisible(up); addAndMakeVisible(dn);
-        up->setBounds((int)(dx + 720 - 47), 150 - 47, 94, 94);
-        dn->setBounds((int)(dx + 720 - 47), 262 - 47, 94, 94);
+        place(up, { (int)(dx + 720 - 47), 150 - 47, 94, 94 });
+        place(dn, { (int)(dx + 720 - 47), 262 - 47, 94, 94 });
         text(dx + 720, 112, "data", 15.0f, C_INK);
     }
 
     /* ---------------------------------------------------------------- the keypad */
     float kx = dx + 790;
-    section({ kx, 18, 360, 327 }, "programs", kx + 18, 56, C_TEAL, 24.0f);
+    off = OFF_KEYS;
+    section({ kx, 18, 360, 327 }, "programs", kx + 18, 56, C_TEAL, 24.0f, false, { kx + OFF_KEYS.x - 82, 810, 524, 465 });
     button("bank", kx + 50, 118, "bank", [&S] { S.keypad(11); }, [&S] { return S.bank ? 1.0f : 0.0f; });
     {
         const char *keys[12] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "-1", "0", "+1" };
@@ -181,15 +227,22 @@ void PanelView::build()
 
     /* ---------------------------------------------------------------- part edit */
     float ex = kx + 360;
-    section({ ex, 18, Shell::W - EAR - ex, 327 }, "part edit", ex + 18, 56, C_TEAL, 24.0f);
+    /* (4:3: part edit goes into the gap at the end of the oscillators' row, two columns) */
+    off = { 1670.0f - (ex + 18), 383.0f - 56.0f };
+    section({ ex, 18, W - EAR - ex, 327 }, "part edit", ex + 18, 56, C_TEAL, 24.0f, false, { 1652, 345, 220, 465 });
     {
         const char *names[6] = { "tune", "velocity", "output", "midi", "polyphony", "range" };
         const Menu ms[6] = { M_TUNE, M_VEL, M_OUTPUT, M_MIDI, M_POLY, M_RANGE };
         for (int k = 0; k < 6; k++) {
             float x = ex + 60 + (float)(k % 3) * 100, y = 132 + (float)(k / 3) * 110;
-            button(names[k], x, y, names[k], menuBtn(ms[k]), isMenu(ms[k]));
+            button(names[k], x, y, names[k], menuBtn(ms[k]), isMenu(ms[k]), 0, { 1712.0f + (float)(k % 2) * 104, 452.0f + (float)(k / 2) * 112 });
         }
+        /* the layout: the rack, or 4:3 for smaller screens (NIQUE D0's way); in 4:3 it sits by the keypad */
+        button("layout", ex + 400, 242, "4:3", [&S] { S.setLayout(!S.panel.isCompact()); }, [this] { return compact ? 1.0f : 0.0f; }, 0,
+               { 1820.0f, 1200.0f });
+        plaque = { { (ex + W - EAR) * 0.5f + 150, 182 }, { 1580.0f, 1238.0f } };
     }
+    off = {};
 
     /* ---------------------------------------------------------------- the oscillators */
     float oy = 345;
@@ -238,7 +291,8 @@ void PanelView::build()
         button("special", ox + 210, oy + 235, "special", [&S] { S.say("Special waveforms", "audio inputs: a later version"); }, [] { return 0.0f; });
         const int fm[3] = { P_RING(0, RP_FM), P_RING(1, RP_FM), P_NOISE(NP_FM) };
         for (int k = 0; k < 3; k++) button("fm " + juce::String(k), ox + 310 + (float)k * 80, oy + 235, "fm", toggle(fm[k]), onoff(fm[k]))->param = [p = fm[k]] { return p; };
-        lines.push_back({ { ox + 265, oy + 130, ox + 265, oy + 278 }, 1.6f, C_INK.withAlpha(0.7f) });
+        juce::Line<float> l(ox + 265, oy + 130, ox + 265, oy + 278);
+        lines.push_back({ { l, l }, 1.6f, C_INK.withAlpha(0.7f) });
     }
     /* tune, voice control */
     section({ ox, oy + 290, 280, 175 }, "tune", ox + 18, oy + 320, C_RED, 24.0f, true);
@@ -321,6 +375,7 @@ void PanelView::build()
 
     /* ---------------------------------------------------------------- the LFOs */
     float lx = gx + 220;
+    off = OFF_LOW;
     section({ lx, oy, 290, 465 }, "LFOs", lx + 18, oy + 38, C_BLUE, 30.0f);
     button("lfo menu", lx + 50, oy + 92, "menu", menuBtn(M_LFO), isMenu(M_LFO));
     button("lfo1", lx + 140, oy + 92, "lfo 1", [&S] { S.lfoSel = 0; }, [&S] { return S.lfoSel == 0 ? 1.0f : 0.0f; });
@@ -373,7 +428,7 @@ void PanelView::build()
 
     /* ---------------------------------------------------------------- the effects */
     float fxx = nx + 470;
-    section({ fxx, oy, Shell::W - EAR - fxx, 465 }, "Effects", fxx + 18, oy + 38, C_ORANGE, 30.0f);
+    section({ fxx, oy, W - EAR - fxx, 465 }, "Effects", fxx + 18, oy + 38, C_ORANGE, 30.0f);
     {
         struct Fx { const char *name; int p; Menu m; bool bip; };
         const Fx f[6] = { { "distortion", P_DIST, M_DIST, false }, { "reverb", P_REV, M_REV, false },
@@ -388,33 +443,38 @@ void PanelView::build()
         }
     }
 
+    off = {};
     /* (the panel's bottom edge, the sections' frame) */
-    frames.push_back({ { EAR, 18, Shell::W - 2 * EAR, 792 }, 3 });
+    frames.push_back({ { { EAR, 18, W - 2 * EAR, 792 }, { EAR, 18, WC - 2 * EAR, HC - 38 } }, 3 });
 }
 
 /* --------------------------------------------------------------------------------- the face --- */
-static juce::Image makeCoat(float s, const std::atomic<bool> *abort)
+static juce::Image makeCoat(bool compact, float s, const std::atomic<bool> *abort, juce::Rectangle<float> part = {})
 {
     /* where hands go: the volume, the filter, the matrix, the data knobs; fingerprints near them, never on a knob */
     std::vector<juce::Rectangle<float>> wear = { { 1290, 560, 380, 200 }, { 150, 220, 200, 140 }, { 1650, 90, 220, 220 }, { 940, 470, 200, 280 } };
     std::vector<sn_art::Print> prints = { { { 1255, 690 }, 8.5f, 0.4f, 11 }, { { 1560, 505 }, 8.0f, -0.3f, 12 }, { { 245, 205 }, 8.0f, 1.2f, 13 },
-                                          { { 1790, 300 }, 8.5f, 0.1f, 14 }, { { 2790, 760 }, 9.0f, 0.8f, 15 }, { { 905, 790 }, 8.0f, -0.6f, 16 },
-                                          { { 2210, 655 }, 8.5f, 0.3f, 17 } };
-    return sn_art::paint(Shell::W, (int)PanelView::PH, s, C_COAT, 0x5A7u, sn_art::LAMP, wear, prints, abort, 0.9f, 0.55f);
+                                          { { 1790, 300 }, 8.5f, 0.1f, 14 }, { { 905, 790 }, 8.0f, -0.6f, 16 } };
+    if (compact) prints.push_back({ { 1010, 1240 }, 9.0f, 0.8f, 15 }), prints.push_back({ { 520, 1120 }, 8.5f, 0.3f, 17 });
+    else prints.push_back({ { 2790, 760 }, 9.0f, 0.8f, 15 }), prints.push_back({ { 2210, 655 }, 8.5f, 0.3f, 17 });
+    int w = (int)(compact ? PanelView::WC : PanelView::W), h = (int)(compact ? PanelView::HC : PanelView::H);
+    return sn_art::paint(w, h, s, C_COAT, 0x5A7u, sn_art::LAMP, wear, prints, abort, 0.9f, 0.55f, part);
 }
 
 void PanelView::composeFace(float s)
 {
     faceScale = s;
-    face = juce::Image(juce::Image::ARGB, (int)std::lround(Shell::W * s), (int)std::lround(PH * s), true);
+    faceCompact = compact;
+    face = juce::Image(juce::Image::ARGB, (int)std::lround(width() * s), (int)std::lround(height() * s), true);
     juce::Graphics fg(face);
     fg.addTransform(juce::AffineTransform::scale(s));
-    paintFace(fg);
+    paintFace(fg, *coatImg[compact ? 1 : 0], { 0, 0, width(), height() });
 }
 
 void PanelView::renderFaceNow(float s)
 {
-    if (coatImg == nullptr || coatScale < s - 0.01f) { delete coatImg; coatImg = new juce::Image(makeCoat(s, nullptr)); coatScale = s; }
+    int k = compact ? 1 : 0;
+    if (coatImg[k] == nullptr || coatScale[k] < s - 0.01f) { delete coatImg[k]; coatImg[k] = new juce::Image(makeCoat(compact, s, nullptr)); coatScale[k] = s; }
     composeFace(s);
 }
 
@@ -422,15 +482,17 @@ void PanelView::startUpgrade(float s)
 {
     if (upgrader.joinable()) upgrader.join();
     upgrading = true;
+    bool k = compact;
     juce::Component::SafePointer<PanelView> self(this);
-    upgrader = std::thread([this, self, s] {
-        auto *im = new juce::Image(makeCoat(s, &abortUpgrade));
+    upgrader = std::thread([this, self, s, k] {
+        auto *im = new juce::Image(makeCoat(k, s, &abortUpgrade));
         if (abortUpgrade.load() || !im->isValid()) { delete im; return; }
-        juce::MessageManager::callAsync([self, im, s] {
+        juce::MessageManager::callAsync([self, im, s, k] {
             if (self != nullptr) {
-                if (s > coatScale) { delete coatImg; coatImg = new juce::Image(*im); coatScale = s; }
-                self->composeFace(coatScale);
+                int i = k ? 1 : 0;
+                if (s > coatScale[i]) { delete coatImg[i]; coatImg[i] = new juce::Image(*im); coatScale[i] = s; }
                 self->upgrading = false;
+                if (self->compact == k) self->composeFace(coatScale[i]);
                 self->repaint();
             }
             delete im;
@@ -438,45 +500,47 @@ void PanelView::startUpgrade(float s)
     });
 }
 
-void PanelView::paintFace(juce::Graphics &g)
+void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rectangle<float> coatArea)
 {
     auto &F = Fonts::get();
+    const bool k = compact;
+    const float Wd = width(), Hd = height();
     g.fillAll(Colour(0xff0a0a0b));
     juce::Path panelShape;
-    panelShape.addRoundedRectangle(2.0f, 2.0f, (float)Shell::W - 4.0f, PH - 6.0f, 7.0f);
+    panelShape.addRoundedRectangle(2.0f, 2.0f, Wd - 4.0f, Hd - 6.0f, 7.0f);
     {
         juce::Graphics::ScopedSaveState ss(g);
         g.reduceClipRegion(panelShape);
-        g.drawImage(*coatImg, juce::Rectangle<float>(0, 0, (float)Shell::W, PH), juce::RectanglePlacement::stretchToFit);
+        g.drawImage(coat, coatArea, juce::RectanglePlacement::stretchToFit);
     }
     /* the edge of the panel: rolled, light along the top, dark under */
-    g.setColour(Colour(0x55fffff0)); g.drawLine(10, 3.2f, (float)Shell::W - 10, 3.2f, 1.2f);
+    g.setColour(Colour(0x55fffff0)); g.drawLine(10, 3.2f, Wd - 10, 3.2f, 1.2f);
     g.setColour(Colour(0x90000000)); g.strokePath(panelShape, juce::PathStrokeType(1.6f));
-    g.setColour(Colour(0x40000000)); g.drawLine(10, PH - 5.0f, (float)Shell::W - 10, PH - 5.0f, 2.0f);
+    g.setColour(Colour(0x40000000)); g.drawLine(10, Hd - 5.0f, Wd - 10, Hd - 5.0f, 2.0f);
 
     /* the shaded sub-panels, the VFD's window, the frames */
     for (auto &f : frames) {
+        auto r = f.r.at(k);
         if (f.kind == 1) {
-            g.setColour(Colour(0x16304000)); g.fillRect(f.r.reduced(2.0f));
-            g.setColour(Colour(0x10000000)); g.fillRect(f.r.reduced(2.0f));
+            g.setColour(Colour(0x16304000)); g.fillRect(r.reduced(2.0f));
+            g.setColour(Colour(0x10000000)); g.fillRect(r.reduced(2.0f));
         } else if (f.kind == 2) {
-            /* the window the VFD sits in: a black bezel, a recess */
-            sn_art::recess(g, f.r, 4.0f, 5.0f);
-            g.setColour(Colour(0xff050507)); g.fillRoundedRectangle(f.r, 4.0f);
-            g.setColour(Colour(0x30ffffff)); g.drawRoundedRectangle(f.r.expanded(1.0f), 5.0f, 0.8f);
+            sn_art::recess(g, r, 4.0f, 5.0f);
+            g.setColour(Colour(0xff050507)); g.fillRoundedRectangle(r, 4.0f);
+            g.setColour(Colour(0x30ffffff)); g.drawRoundedRectangle(r.expanded(1.0f), 5.0f, 0.8f);
         }
     }
     for (auto &f : frames) {
         if (f.kind == 2) continue;
+        auto r = f.r.at(k);
         g.setColour(Colour(0xe0101208));
-        g.drawRect(f.r, f.kind == 3 ? 4.0f : 3.2f);
-        /* (a printed line: a hair of light under its lower edge) */
-        g.setColour(Colour(0x1effffe0)); g.drawLine(f.r.getX() + 3, f.r.getBottom() + 1.8f, f.r.getRight() - 3, f.r.getBottom() + 1.8f, 0.6f);
+        g.drawRect(r, f.kind == 3 ? 4.0f : 3.2f);
+        g.setColour(Colour(0x1effffe0)); g.drawLine(r.getX() + 3, r.getBottom() + 1.8f, r.getRight() - 3, r.getBottom() + 1.8f, 0.6f);
     }
-    for (auto &l : lines) { g.setColour(l.c); g.drawLine(l.l, l.w); }
+    for (auto &l : lines) { g.setColour(l.c); g.drawLine(l.l.at(k), l.w); }
     /* the page arrows */
     {
-        float x = EAR + 220 + 520 + 170 + 40;
+        float x = arrows.at(k).x;
         juce::Path a, b;
         a.addTriangle(x - 8, 164, x + 8, 164, x, 152);
         b.addTriangle(x - 8, 252, x + 8, 252, x, 264);
@@ -484,10 +548,11 @@ void PanelView::paintFace(juce::Graphics &g)
     }
     /* the knobs' scales: eleven dots, the section's colour (a bigger one at the middle of a bipolar knob) */
     for (auto &d : dots)
-        for (int k = 0; k <= 10; k++) {
-            float a = (-0.75f + 0.15f * (float)k) * PI;
-            float x = d.c.x + std::sin(a) * d.r, y = d.c.y - std::cos(a) * d.r;
-            float rr = (d.centre && k == 5) ? 3.6f : (k == 0 || k == 10) ? 3.0f : 2.4f;
+        for (int q = 0; q <= 10; q++) {
+            auto c = d.c.at(k);
+            float a = (-0.75f + 0.15f * (float)q) * PI;
+            float x = c.x + std::sin(a) * d.r, y = c.y - std::cos(a) * d.r;
+            float rr = (d.centre && q == 5) ? 3.6f : (q == 0 || q == 10) ? 3.0f : 2.4f;
             g.setColour(Colour(0x28000000)); g.fillEllipse(x - rr + 0.4f, y - rr + 0.6f, rr * 2, rr * 2);
             g.setColour(d.col); g.fillEllipse(x - rr, y - rr, rr * 2, rr * 2);
         }
@@ -495,13 +560,14 @@ void PanelView::paintFace(juce::Graphics &g)
     for (auto &t : texts) {
         auto font = t.bold ? F.heading(t.size) : F.print(t.size);
         font = font.withExtraKerningFactor(t.kern);
+        auto at = t.at.at(k);
         float w = juce::GlyphArrangement::getStringWidth(font, t.s);
-        float x = t.just == 1 ? t.at.x - w * 0.5f : t.just == 2 ? t.at.x - w : t.at.x;
+        float x = t.just == 1 ? at.x - w * 0.5f : t.just == 2 ? at.x - w : at.x;
         g.setFont(font);
         g.setColour(Colour(0x22000000));
-        g.drawSingleLineText(t.s, (int)std::lround(x + 0.5f), (int)std::lround(t.at.y + 0.6f));
+        g.drawSingleLineText(t.s, (int)std::lround(x + 0.5f), (int)std::lround(at.y + 0.6f));
         g.setColour(t.c);
-        g.drawSingleLineText(t.s, (int)std::lround(x), (int)std::lround(t.at.y));
+        g.drawSingleLineText(t.s, (int)std::lround(x), (int)std::lround(at.y));
     }
     /* power, phones, the inputs' jacks */
     sn_art::powerButton(g, { EAR + 90, 118, 40, 40 });
@@ -517,26 +583,23 @@ void PanelView::paintFace(juce::Graphics &g)
     sn_art::jack(g, { EAR + 110, 430 }, 22.0f);
     sn_art::jack(g, { EAR + 82, 640 }, 20.0f);
     sn_art::jack(g, { EAR + 82, 742 }, 20.0f);
-    /* the rack ears: two slots each side, a screw in two of them (one a little crooked), the scratches screws leave */
+    /* the rack ears: slots each side, a screw in two of them, the scratches screws leave */
+    const std::vector<float> slots = k ? std::vector<float>{ 128.0f, 646.0f, 1166.0f } : std::vector<float>{ 128.0f, 700.0f };
     for (int side = 0; side < 2; side++) {
-        float x = side ? (float)Shell::W - EAR * 0.5f : EAR * 0.5f;
-        for (int k = 0; k < 2; k++) {
-            float y = k ? 700.0f : 128.0f;
-            sn_art::rackSlot(g, { x - 27, y - 15, 54, 30 });
-        }
+        float x = side ? Wd - EAR * 0.5f : EAR * 0.5f;
+        for (float y : slots) sn_art::rackSlot(g, { x - 27, y - 15, 54, 30 });
     }
     sn_art::rackScrew(g, { EAR * 0.5f - 6, 128 }, 11.0f, 0xA11u);
-    sn_art::rackScrew(g, { (float)Shell::W - EAR * 0.5f + 5, 700 }, 11.0f, 0xA12u);
+    sn_art::rackScrew(g, { Wd - EAR * 0.5f + 5, slots.back() }, 11.0f, 0xA12u);
     sn_art::scratch(g, { 24, 112 }, -0.25f, 26, 0.3f, 0.55f, 0x51u);
     sn_art::scratch(g, { 30, 150 }, 0.15f, 18, -0.2f, 0.35f, 0x52u);
-    sn_art::scratch(g, { (float)Shell::W - 70, 682 }, 0.4f, 22, 0.2f, 0.5f, 0x53u);
-    sn_art::scratch(g, { (float)Shell::W - 52, 728 }, -0.1f, 16, 0.1f, 0.3f, 0x54u);
-    sn_art::scratch(g, { 1880, 818 }, 0.02f, 34, 0.1f, 0.3f, 0x55u);
+    sn_art::scratch(g, { Wd - 70, slots.back() - 18 }, 0.4f, 22, 0.2f, 0.5f, 0x53u);
+    sn_art::scratch(g, { Wd - 52, slots.back() + 28 }, -0.1f, 16, 0.1f, 0.3f, 0x54u);
+    sn_art::scratch(g, { 1680, Hd - 12 }, 0.02f, 34, 0.1f, 0.3f, 0x55u);
     /* the brand's plaque (part edit's corner) */
     if (tag.isValid()) {
-        float ex = EAR + 220 + 520 + 170 + 80 + 790 + 360;
-        juce::Rectangle<float> r(ex + 330, 70, 150, 150.0f * (float)tag.getHeight() / (float)juce::jmax(1, tag.getWidth()));
-        r = r.withCentre({ (ex + Shell::W - EAR) * 0.5f + 150, 182 });
+        float pw = 150.0f, ph = pw * (float)tag.getHeight() / (float)juce::jmax(1, tag.getWidth());
+        auto r = juce::Rectangle<float>(pw, ph).withCentre(plaque.at(k));
         sn_art::recess(g, r.expanded(3), 3.0f, 3.0f);
         g.setColour(Colour(0xff050506)); g.fillRoundedRectangle(r.expanded(3), 3.0f);
         g.drawImage(tag, r);
@@ -546,29 +609,27 @@ void PanelView::paintFace(juce::Graphics &g)
 
 void PanelView::paint(juce::Graphics &g)
 {
-    float phys = g.getInternalContext().getPhysicalPixelScaleFactor();
-    float need = juce::jlimit(1.0f, 2.5f, std::ceil(phys * 2.0f) / 2.0f);
-    if (!face.isValid()) {
+    const float density = g.getInternalContext().getPhysicalPixelScaleFactor();
+    /* (under a zoom the whole picture stays about the size it has without it; the section is drawn sharp below) */
+    const float full = sharp.fullCapped(density, width(), height(), 24.0f);
+    const float need = juce::jlimit(1.0f, 2.5f, std::ceil(full * 2.0f) / 2.0f);
+    const int k = compact ? 1 : 0;
+    if (!face.isValid() || faceCompact != compact) {
         float s0 = juce::jmin(need, 1.0f);
-        if (coatImg == nullptr || coatScale < s0 - 0.01f) { delete coatImg; coatImg = new juce::Image(makeCoat(s0, nullptr)); coatScale = s0; }
-        composeFace(coatScale);
+        if (coatImg[k] == nullptr || coatScale[k] < s0 - 0.01f) { delete coatImg[k]; coatImg[k] = new juce::Image(makeCoat(compact, s0, nullptr)); coatScale[k] = s0; }
+        composeFace(coatScale[k]);
     }
-    if (need > faceScale + 0.01f && !upgrading) {
-        if (coatScale >= need - 0.01f) composeFace(coatScale);
+    if (need > faceScale + 0.01f && !upgrading && !sharp.moving) {
+        if (coatScale[k] >= need - 0.01f) composeFace(coatScale[k]);
         else startUpgrade(need);
     }
-    g.drawImage(face, juce::Rectangle<float>(0, 0, (float)Shell::W, PH), juce::RectanglePlacement::stretchToFit);
-}
-
-void PanelView::mouseDown(const juce::MouseEvent &e)
-{
-    auto p = e.position;
-    if (shell.zoomed()) {
-        if (!shell.zoomRect.contains(p)) shell.unzoom();
-        return;
-    }
-    for (auto &s : sections)
-        if (s.title.contains(p)) { shell.zoomTo(s.r); return; }
+    g.drawImage(face, juce::Rectangle<float>(0, 0, width(), height()), juce::RectanglePlacement::stretchToFit);
+    sharp.draw(g, density, faceScale, [this](juce::Graphics &zg, float zd) {
+        /* the shown section's coat made anew at its size (the grain, the oil, the dust where they are on the whole) */
+        auto part = sharp.r.expanded(4.0f).getIntersection({ 0, 0, width(), height() });
+        auto coat = makeCoat(compact, juce::jmin(zd, 3.5f), nullptr, part);
+        paintFace(zg, coat, part);
+    });
 }
 
 void PanelView::tick()

@@ -15,7 +15,7 @@ else()
     FetchContent_MakeAvailable(juce)
 endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-set(SRCS ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/PanelView.cpp ${R}/src/Keyboard.cpp ${R}/src/Art.cpp
+set(SRCS ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/PanelView.cpp ${R}/src/Art.cpp
     ${R}/dsp/sn.c ${R}/dsp/params.c ${R}/dsp/presets.c ${R}/dsp/fx.c)
 juce_add_binary_data(SNRenderData SOURCES
     ${R}/fonts/Poppins-Medium.ttf ${R}/fonts/Poppins-Bold.ttf ${R}/fonts/BarlowCondensed-SemiBold.ttf

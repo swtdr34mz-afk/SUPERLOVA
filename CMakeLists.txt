@@ -64,7 +64,7 @@ juce_add_plugin(Superlova
 set(SN_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png)
 juce_add_binary_data(SNData SOURCES ${SN_DATA})
 
-set(SN_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Keyboard.cpp src/Art.cpp
+set(SN_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Art.cpp
     dsp/sn.c dsp/params.c dsp/presets.c dsp/fx.c)
 target_sources(Superlova PRIVATE ${SN_SOURCES})
 target_include_directories(Superlova PRIVATE dsp src)

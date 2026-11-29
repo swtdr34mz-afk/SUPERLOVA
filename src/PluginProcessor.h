@@ -60,9 +60,11 @@ public:
 
     std::atomic<int> panicRequest{0};
     std::atomic<int> solo{-1};
-    std::atomic<float> uiScale{0.5f};          /* the window's size, saved with the project */
-    static float lastScale();
-    static void rememberUi(float s);
+    std::atomic<float> uiScale{0.5f}, uiScaleCompact{0.6f};   /* the window's size (the rack's, 4:3's), saved with the project */
+    std::atomic<int> uiLayout{0};              /* 0: the rack, 1: 4:3 */
+    static float lastScale(bool compact = false);
+    static int lastLayout();
+    static void rememberUi(float s, float sc, int layout);
 
     /* the editor's own playing (its keys, its wheels): queued, played in the next block */
     void uiNote(int note, float vel);           /* vel 0: off */

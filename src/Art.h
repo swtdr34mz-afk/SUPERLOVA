@@ -19,7 +19,8 @@ extern const Light LAMP;
 /* the lacquer (with its dust, under every control); flake: how much metal is in it */
 juce::Image paint(int w, int h, float scale, juce::Colour base, juce::uint32 seed, Light light,
                   const std::vector<juce::Rectangle<float>> &wear, const std::vector<Print> &prints,
-                  const std::atomic<bool> *abort = nullptr, float grain = 1.0f, float flake = 0.0f);
+                  const std::atomic<bool> *abort = nullptr, float grain = 1.0f, float flake = 0.0f,
+                  juce::Rectangle<float> part = {});
 void releaseCaches();
 
 void screw(juce::Graphics &g, juce::Point<float> c, float r, juce::uint32 seed, bool black = true);

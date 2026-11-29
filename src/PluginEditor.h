@@ -1,19 +1,21 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
-/* SUPERLOVA's face: the Supernova II rack as it stands (drawn at 3000 x 1090 units, scaled to the window), in lime:
+/* SUPERLOVA's face: the Supernova II rack as it stands (3000 x 830 units, scaled to the window), in lime:
  * every section where it is - the program modes, the arpeggiator, the vocoder, the display with its PAGE buttons and
  * its two data knobs, the keypad, part edit; the oscillators with their modulation matrix, the filter with its own,
- * the LFOs, the envelopes, the effects. Under the rack a keyboard with its wheels.
+ * the LFOs, the envelopes, the effects. The 4:3 button (part edit) lays it out for smaller screens (1964 x 1295): the
+ * LFOs, envelopes, effects, keypad and part edit as a third row under the rest; again: back.
  *
  * It works the Supernova's way: a button chooses what the knobs reach (OSC 1 / 2 / 3, 1*3, 2*3, NOISE; a matrix
  * destination and source; LFO 1 / 2; ENV 1 / 2 / 3); each section's MENU puts its pages in the display (PAGE up / down,
- * the upper and lower data knob for the two lines). A section's name: click it, it comes up to fill the window (click
- * outside it to go back).
+ * the upper and lower data knob for the two lines). A section's name: click it (a magnifier shows under the mouse), it
+ * comes up as large as the window allows, sharp; the X, ESC, a click beside it or on its name again: back.
  *
  * Every knob: drag (Shift: fine), double-click (its default), the wheel; right-click: the host's own menu for it
  * (MIDI learn, automation). */
 #pragma once
 #include "PluginProcessor.h"
+#include "SectionZoom.h"
 #include <thread>
 #include <atomic>
 #include <functional>
@@ -139,72 +141,64 @@ private:
     bool cursor = false;
 };
 
-/* the rack */
+/* the rack: every part placed twice - where it stands on the rack, where it stands in 4:3 */
 class PanelView : public juce::Component
 {
 public:
     explicit PanelView(Shell &s);
     ~PanelView() override;
     void paint(juce::Graphics &) override;
-    void mouseDown(const juce::MouseEvent &) override;
     void renderFaceNow(float scale);
+    void setLayout(bool compact);
+    bool isCompact() const { return compact; }
+    float width() const { return compact ? WC : W; }
+    float height() const { return compact ? HC : H; }
+    std::vector<szoom::Section> zoomSections() const;
+    juce::Rectangle<float> sectionArea(const juce::String &name) const;
     void tick();
     Vfd vfd;
     std::vector<Control *> controls;
     std::vector<Button *> buttons;
-    struct Section { juce::Rectangle<float> r, title; juce::String name; };
-    std::vector<Section> sections;
-    static constexpr float PH = 830.0f;      /* the rack's height */
+    szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
+    static constexpr float W = 3000.0f, H = 830.0f, WC = 1964.0f, HC = 1295.0f;
 private:
     Shell &shell;
+    bool compact = false;
+    juce::Point<float> off;                  /* (while building: what 4:3 moves the part being placed by) */
+    template <class T> struct Two { T n, c; const T &at(bool k) const { return k ? c : n; } };
     std::vector<std::unique_ptr<juce::Component>> owned;
-    struct Text { juce::Point<float> at; juce::String s; float size; int just; juce::Colour c; bool bold; float kern; };
+    struct Placed { juce::Component *c; Two<juce::Rectangle<int>> r; };
+    std::vector<Placed> placed;
+    struct Text { Two<juce::Point<float>> at; juce::String s; float size; int just; juce::Colour c; bool bold; float kern; };
     std::vector<Text> texts;
-    struct Frame { juce::Rectangle<float> r; int kind; };     /* 0: a section's outline, 1: a shaded sub-panel */
+    struct Frame { Two<juce::Rectangle<float>> r; int kind; };     /* 0: a section's outline, 1: a shaded sub-panel, 2: the VFD's window, 3: the outer frame */
     std::vector<Frame> frames;
-    struct Dots { juce::Point<float> c; float r; juce::Colour col; bool centre; };
+    struct Dots { Two<juce::Point<float>> c; float r; juce::Colour col; bool centre; };
     std::vector<Dots> dots;
-    struct Line { juce::Line<float> l; float w; juce::Colour c; };
+    struct Line { Two<juce::Line<float>> l; float w; juce::Colour c; };
     std::vector<Line> lines;
+    struct Section { Two<juce::Rectangle<float>> r, title; juce::String name; };
+    std::vector<Section> sections;
+    Two<juce::Point<float>> plaque, arrows;
     juce::Image face, tag;
     float faceScale = 0;
+    bool faceCompact = false;
     std::thread upgrader;
     std::atomic<bool> abortUpgrade{ false };
     bool upgrading = false;
+    juce::Point<float> c2(float x, float y) const { return { x + off.x, y + off.y }; }
+    void place(juce::Component *c, juce::Rectangle<int> r);
     Knob *knob(std::function<int()> t, const juce::String &label, float x, float y, float d, juce::Colour c, bool centreDot = false);
     Button *button(const juce::String &name, float x, float y, const juce::String &label, std::function<void()> press,
-                   std::function<float()> lit, int labelPos = 0);
+                   std::function<float()> lit, int labelPos = 0, juce::Point<float> at43 = { -1, -1 });
     void text(float x, float y, juce::String s, float size, juce::Colour c, int just = 1, bool bold = false, float kern = 0.02f)
-    { texts.push_back({ { x, y }, std::move(s), size, just, c, bold, kern }); }
-    void section(juce::Rectangle<float> r, const juce::String &name, float tx, float ty, juce::Colour c, float size = 30.0f, bool shaded = false);
+    { texts.push_back({ { { x, y }, c2(x, y) }, std::move(s), size, just, c, bold, kern }); }
+    void section(juce::Rectangle<float> r, const juce::String &name, float tx, float ty, juce::Colour c, float size = 30.0f,
+                 bool shaded = false, juce::Rectangle<float> rc = {});
     void build();
     void composeFace(float s);
     void startUpgrade(float s);
-    void paintFace(juce::Graphics &);
-};
-
-/* the keyboard under the rack: the wheels, four octaves */
-class Keyboard : public juce::Component
-{
-public:
-    explicit Keyboard(Shell &s);
-    void paint(juce::Graphics &) override;
-    void mouseDown(const juce::MouseEvent &) override;
-    void mouseDrag(const juce::MouseEvent &) override;
-    void mouseUp(const juce::MouseEvent &) override;
-    bool refresh();
-    static constexpr int LO = 36, HI = 84;
-private:
-    Shell &shell;
-    juce::Image body;
-    float bodyScale = 0;
-    int held = -1, dragging = 0;
-    float wheelV = 0, bendV = 0, startY = 0, startV = 0;
-    bool shownKeys[128] = {};
-    float shownWheel = -1, shownBend = -9;
-    int keyAt(juce::Point<float> p, float &vel) const;
-    juce::Rectangle<float> keysArea() const;
-    juce::Rectangle<float> wheelArea(int k) const;
+    void paintFace(juce::Graphics &, const juce::Image &coat, juce::Rectangle<float> coatArea);
 };
 
 /* the whole window */
@@ -214,7 +208,10 @@ public:
     explicit Shell(SnProcessor &p);
     ~Shell() override;
     SnProcessor &proc;
-    static constexpr int W = 3000, H = 1090;
+    int layoutW() const { return (int)panel.width(); }
+    int layoutH() const { return (int)panel.height(); }
+    void setLayout(bool compact);
+    std::function<void()> onLayout;          /* (the editor: its window's shape) */
 
     /* what the buttons have chosen */
     int oscSel = 0;          /* 0..2 an oscillator, 3 1*3, 4 2*3, 5 noise */
@@ -248,20 +245,12 @@ public:
     void startWrite();
     juce::String programNumber(int prog) const;
 
-    /* a section filling the window */
-    void zoomTo(juce::Rectangle<float> r, bool instant = false);
-    void unzoom();
-    bool zoomed() const { return zoomTarget > 0.5f; }
-    juce::Rectangle<float> zoomRect;
-    void mouseDown(const juce::MouseEvent &) override;
-    void paintOverChildren(juce::Graphics &) override;
+    void resized() override;
 
     PanelView panel;
-    Keyboard keys;
+    szoom::Driver zoom{ *this, panel, PanelView::W, PanelView::H, juce::Colour(0xffc3e236), juce::Colour(0xff151b07), &panel.sharp };
     std::unique_ptr<juce::TextEditor> nameEntry;
 private:
-    float zoomT = 0, zoomTarget = 0;
-    void applyZoom();
     void timerCallback() override;
 };
 
@@ -275,6 +264,7 @@ public:
     void resized() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0b0b0c)); }
     sn_ui::Shell &getShell() { return shell; }
+    void fitLayout();
 private:
     SnProcessor &proc;
     juce::SharedResourcePointer<sn_ui::UiResources> resources;

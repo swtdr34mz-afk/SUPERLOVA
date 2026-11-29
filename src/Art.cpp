@@ -62,8 +62,12 @@ inline float peel(float fx, float fy, juce::uint32 seed)
 
 Image paint(int w, int h, float scale, Colour base, juce::uint32 seed, Light L,
             const std::vector<juce::Rectangle<float>> &wear, const std::vector<Print> &prints, const std::atomic<bool> *abort,
-            float grain, float flake)
+            float grain, float flake, juce::Rectangle<float> part)
 {
+    /* (part: only that piece of the w x h coat, at this scale - the same grain, oil and dust as the whole has there) */
+    const float px0 = part.isEmpty() ? 0.0f : part.getX(), py0 = part.isEmpty() ? 0.0f : part.getY();
+    const int fullW = w, fullH = h;
+    if (!part.isEmpty()) { w = (int)std::ceil(part.getWidth()); h = (int)std::ceil(part.getHeight()); }
     const int W = (int)std::lround((float)w * scale), H = (int)std::lround((float)h * scale);
     Image img(Image::RGB, W, H, false);
     const float br = base.getFloatRed() * 255, bg = base.getFloatGreen() * 255, bb = base.getFloatBlue() * 255;
@@ -80,7 +84,7 @@ Image paint(int w, int h, float scale, Colour base, juce::uint32 seed, Light L,
         for (int y = y0; y < y1; y++) {
             if (abort && abort->load()) return;
             for (int x = 0; x < W; x++) {
-                float fx = ((float)x + 0.5f) / scale, fy = ((float)y + 0.5f) / scale;
+                float fx = px0 + ((float)x + 0.5f) / scale, fy = py0 + ((float)y + 0.5f) / scale;
                 /* how much hands polished it here (the grain flattened, a little gloss) */
                 float pol = 0;
                 for (auto &r : wear) {
@@ -163,18 +167,18 @@ Image paint(int w, int h, float scale, Colour base, juce::uint32 seed, Light L,
     /* dust: specks, lint, a hair or two; brighter where the lamp catches them; under the controls (drawn later) */
     {
         juce::Graphics g(img);
-        g.addTransform(juce::AffineTransform::scale(scale));
+        g.addTransform(juce::AffineTransform::translation(-px0, -py0).scaled(scale));
         Rng r(seed * 31u + 7u);
-        int n = w * h / 2400;
+        int n = fullW * fullH / 2400;
         for (int k = 0; k < n; k++) {
-            float x = r.next() * (float)w, y = r.next() * (float)h, s = 0.2f + r.next() * r.next() * 1.0f;
+            float x = r.next() * (float)fullW, y = r.next() * (float)fullH, s = 0.2f + r.next() * r.next() * 1.0f;
             float d2 = (x - L.lx) * (x - L.lx) + (y - L.ly) * (y - L.ly);
             float lit = 0.5f + 0.5f * std::exp(-d2 / (900.0f * 900.0f));
             g.setColour(Colour::greyLevel(0.55f + 0.35f * r.next()).withAlpha((0.14f + 0.32f * r.next()) * lit + 0.05f));
             g.fillEllipse(x, y, s, s * (0.7f + 0.5f * r.next()));
         }
         for (int k = 0; k < n / 40; k++) {
-            float x = r.next() * (float)w, y = r.next() * (float)h, a = r.next() * 2 * PI, len = 3.0f + r.next() * 9.0f;
+            float x = r.next() * (float)fullW, y = r.next() * (float)fullH, a = r.next() * 2 * PI, len = 3.0f + r.next() * 9.0f;
             juce::Path p;
             p.startNewSubPath(x, y);
             p.quadraticTo(x + std::cos(a) * len * 0.5f + r.bi() * 2, y + std::sin(a) * len * 0.5f + r.bi() * 2,

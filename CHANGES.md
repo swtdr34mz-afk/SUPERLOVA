@@ -12,6 +12,8 @@
 - The seven effects: distortion, EQ, comb filter, chorus / phaser / quad chorus / ensemble / rotary, delay, reverb
   (eight rooms), pan / tremolo.
 - The panel: the Supernova II rack in lime metallic lacquer, worked the Supernova's way (select buttons, menu pages in
-  the VFD, data knobs, keypad, COMPARE, COPY, SOLO), every section zoomable; a keyboard with wheels under it.
+  the VFD, data knobs, keypad, COMPARE, COPY, SOLO); the section zoom (a click on a section's name: it comes up
+  sharp, the X / ESC / a click beside it goes back); 4:3 (part edit's button) for smaller screens, each layout keeping
+  its own window size.
 - 40 factory programs: pads, leads, basses, keys, arpeggios, effects and drums.
 - VST3 (Windows, Mac, Linux), AU (Mac), LV2 and Standalone (Linux).

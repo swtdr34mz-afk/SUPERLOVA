@@ -48,9 +48,10 @@ jobs:
           cmake --build build-render
           mkdir -p shots
           r=build-render/sn_render_artefacts/Release/sn_render
-          $r shots/panel.png 1 1.0
-          $r shots/panel-2x.png 1 2.0
-          $r shots/zoom-oscillators.png 1 1.0 Oscillators
+          $r shots/panel.png 1 1.0 rack
+          $r shots/panel-2x.png 1 2.0 rack
+          $r shots/panel-4x3.png 1 1.0 43
+          $r shots/zoom-oscillators.png 1 1.0 43 Oscillators
           # the window's size kept; the buttons, the menus, COMPARE, COPY, the keypad
           xvfb-run -a build-render/sn_ui_test_artefacts/Release/sn_ui_test || build-render/sn_ui_test_artefacts/Release/sn_ui_test
       - uses: actions/upload-artifact@v4

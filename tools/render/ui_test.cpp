@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
-/* The panel's workings without a DAW: the window's size kept (closed and opened again, with the project); the
+/* The panel's workings without a DAW: the window's size kept (closed and opened again, with the project); 4:3 and
+ * back, each its own size; the section zoom; the
  * buttons choose what the knobs reach; a menu's pages and the data knobs; COMPARE; COPY; a new program keeps the
  * instrument's settings.        sn_ui_test                                                                           */
 #include "../../src/PluginEditor.h"
@@ -12,10 +13,12 @@ static void check(bool ok, const char *what) { std::printf("  [%s] %s\n", ok ? "
 int main()
 {
     juce::ScopedJuceInitialiser_GUI gui;
-    const int W = sn_ui::Shell::W, H = sn_ui::Shell::H;
+    const int W = (int)sn_ui::PanelView::W, H = (int)sn_ui::PanelView::H;
+    (void)H;
     juce::MemoryBlock state;
     {
         SnProcessor proc;
+        proc.uiLayout.store(0);
         { SnEditor ed(proc); ed.setSize(W * 8 / 10, H * 8 / 10); }
         { SnEditor ed(proc); check(std::abs(ed.getWidth() - W * 8 / 10) <= 2, "opened again: the size it was left at (80 %)"); }
         { SnEditor ed(proc); ed.setSize(W / 2, H / 2); }
@@ -26,6 +29,18 @@ int main()
         proc.setStateInformation(state.getData(), (int)state.getSize());
         SnEditor ed(proc);
         check(std::abs(ed.getWidth() - W / 2) <= 2, "a project loaded: its size (50 %)");
+        auto &sh = ed.getShell();
+        sh.setLayout(true);
+        check(sh.layoutW() == (int)sn_ui::PanelView::WC && std::abs((float)ed.getWidth() / ed.getHeight() - sn_ui::PanelView::WC / sn_ui::PanelView::HC) < 0.02f, "4:3: the window's shape");
+        check(std::abs((float)ed.getWidth() / ed.getHeight()) < 1.6f, "4:3: not long any more");
+        sh.setLayout(false);
+        check(std::abs(ed.getWidth() - W / 2) <= 2, "back to the rack: its own size again");
+        auto secs = sh.panel.zoomSections();
+        check(secs.size() >= 12, "the sections can be zoomed");
+        sh.zoom.zoomTo(0);
+        check(sh.zoom.zoomedSection() == 0, "a section zoomed");
+        sh.zoom.zoomTo(0);
+        check(sh.zoom.zoomedSection() == -1, "its name again: back");
     }
     {
         SnProcessor proc;

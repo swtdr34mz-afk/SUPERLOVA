@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
 /* The panel as a picture (for the README, the website, checking the look without a DAW):
- *   sn_render out.png [program] [scale] [zoom: a section's name]                                                     */
+ *   sn_render out.png [program] [scale] [layout: rack, 43] [zoom: a section's name]                                  */
 #include "../../src/PluginEditor.h"
 #include <iostream>
 
@@ -11,19 +11,23 @@ int main(int argc, char **argv)
     juce::String out = argc > 1 ? argv[1] : "panel.png";
     int preset = argc > 2 ? juce::String(argv[2]).getIntValue() : 1;
     float scale = argc > 3 ? juce::String(argv[3]).getFloatValue() : 1.0f;
-    juce::String zoom = argc > 4 ? juce::String(argv[4]) : juce::String();
+    bool compact = argc > 4 && juce::String(argv[4]) == "43";
+    juce::String zoom = argc > 5 ? juce::String(argv[5]) : juce::String();
     {
         SnProcessor proc;
         proc.setCurrentProgram(preset);
+        proc.uiLayout.store(compact ? 1 : 0);
         SnEditor ed(proc);
         auto &shell = ed.getShell();
         shell.setTransform({});
         shell.panel.renderFaceNow(juce::jlimit(1.0f, 2.5f, std::ceil(scale * 2.0f) / 2.0f));
-        if (zoom.isNotEmpty())
-            for (auto &s : shell.panel.sections)
-                if (s.name.equalsIgnoreCase(zoom)) shell.zoomTo(s.r, true);
+        if (zoom.isNotEmpty()) {
+            auto secs = shell.panel.zoomSections();
+            auto area = shell.panel.sectionArea(zoom);
+            for (int i = 0; i < (int)secs.size(); i++)
+                if (secs[(size_t)i].area == area) shell.zoom.zoomTo(i);   /* (not on screen: at once) */
+        }
         shell.panel.tick();
-        shell.keys.refresh();
         auto img = shell.createComponentSnapshot(shell.getLocalBounds(), true, scale);
         juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
         f.deleteFile();
