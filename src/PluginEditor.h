@@ -186,6 +186,11 @@ private:
     bool faceCompact = false;
     std::thread upgrader;
     std::atomic<bool> abortUpgrade{ false };
+    /* (the thread leaves its picture here; the panel's tick takes it - no message posted that could outlive the plugin) */
+    std::atomic<juce::Image *> upgraded{ nullptr };
+    float upgradedScale = 0;
+    bool upgradedCompact = false;
+    void takeUpgrade();
     bool upgrading = false;
     juce::Point<float> c2(float x, float y) const { return { x + off.x, y + off.y }; }
     void place(juce::Component *c, juce::Rectangle<int> r);

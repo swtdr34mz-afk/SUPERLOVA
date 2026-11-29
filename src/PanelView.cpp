@@ -41,6 +41,7 @@ PanelView::~PanelView()
 {
     abortUpgrade.store(true);
     if (upgrader.joinable()) upgrader.join();
+    delete upgraded.exchange(nullptr);
 }
 
 void PanelView::place(juce::Component *c, juce::Rectangle<int> r)
@@ -484,23 +485,30 @@ void PanelView::renderFaceNow(float s)
 void PanelView::startUpgrade(float s)
 {
     if (upgrader.joinable()) upgrader.join();
+    delete upgraded.exchange(nullptr);
     upgrading = true;
+    upgradedScale = s; upgradedCompact = compact;
     bool k = compact;
-    juce::Component::SafePointer<PanelView> self(this);
-    upgrader = std::thread([this, self, s, k] {
+    upgrader = std::thread([this, s, k] {
         auto *im = new juce::Image(makeCoat(k, s, &abortUpgrade));
         if (abortUpgrade.load() || !im->isValid()) { delete im; return; }
-        juce::MessageManager::callAsync([self, im, s, k] {
-            if (self != nullptr) {
-                int i = k ? 1 : 0;
-                if (s > coatScale[i]) { delete coatImg[i]; coatImg[i] = new juce::Image(*im); coatScale[i] = s; }
-                self->upgrading = false;
-                if (self->compact == k) self->composeFace(coatScale[i]);
-                self->repaint();
-            }
-            delete im;
-        });
+        delete upgraded.exchange(im);
     });
+}
+
+/* (on the message thread, from tick: the finer picture, when the thread has it) */
+void PanelView::takeUpgrade()
+{
+    auto *im = upgraded.exchange(nullptr);
+    if (im == nullptr) return;
+    if (upgrader.joinable()) upgrader.join();
+    const int i = upgradedCompact ? 1 : 0;
+    const float s = upgradedScale;
+    if (s > coatScale[i]) { delete coatImg[i]; coatImg[i] = new juce::Image(*im); coatScale[i] = s; }
+    delete im;
+    upgrading = false;
+    if (compact == upgradedCompact) composeFace(coatScale[i]);
+    repaint();
 }
 
 void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rectangle<float> coatArea)
@@ -637,6 +645,7 @@ void PanelView::paint(juce::Graphics &g)
 
 void PanelView::tick()
 {
+    takeUpgrade();
     for (auto *c : controls) if (c->changed()) c->repaint();
     for (auto *b : buttons) b->refresh();
     vfd.refresh();
