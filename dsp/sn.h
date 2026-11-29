@@ -134,6 +134,9 @@ enum { RT_DRY, RT_SMALL, RT_MEDIUM, RT_LARGE, RT_LARGE2, RT_HALL, RT_GATED, RT_R
 enum { PT_OFF, PT_AUTOPAN, PT_TREMOLO };
 #define SN_NSYNC 20                      /* the tempo divisions (Off first) */
 extern const float SN_SYNC_BEATS[SN_NSYNC];
+/* the arpeggiator's step in beats when synced: the SYNC division, and the SPEED knob doubling or halving it from its
+   middle (each eighth of the knob a step: x16 faster .. /16 slower) - so SPEED is never dead */
+float sn_arp_beats(float speed, int sync);
 #define SN_NRATIO 9
 extern const float SN_RATIO_L[SN_NRATIO], SN_RATIO_R[SN_NRATIO];
 

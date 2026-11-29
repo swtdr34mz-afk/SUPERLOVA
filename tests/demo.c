@@ -147,6 +147,26 @@ int main(int argc, char **argv)
         CHECK(steps >= 7 && steps <= 9, "arp: %d steps in a second at 120 BPM sixteenths (8)", steps);
         sn_free(u);
     }
+    /* SPEED while synced: each eighth of the knob doubles or halves the division - stopped and with the host running */
+    for (int run = 0; run < 2; run++) {
+        const float sp[3] = { 64.0f / 127.0f, 0.75f, 0.26f };
+        const int want[3] = { 8, 32, 2 };
+        for (int k3 = 0; k3 < 3; k3++) {
+            sn_t *u = sn_new(SR);
+            load(u, 0);
+            sn_param(u, P_ARP_ON, 1); sn_param(u, P_ARP_SYNC, 4); sn_param(u, P_ARP_SPEED, sp[k3]);
+            sn_note_on(u, 60, 0.8f); sn_note_on(u, 64, 0.8f); sn_note_on(u, 67, 0.8f);
+            int steps = 0, last = -1;
+            for (int k = 0; k < SR / 64; k++) {
+                sn_transport(u, 120.0, run ? (double)k * 64 / SR * 2.0 : 0.0, run);
+                sn_render(u, l, r, 64);
+                int st = sn_arp_step(u); if (st != last) { steps++; last = st; }
+            }
+            CHECK(steps >= want[k3] - 1 && steps <= want[k3] + 1, "arp speed %.2f synced (%s): %d steps in a second (%d)",
+                  sp[k3], run ? "host playing" : "stopped", steps, want[k3]);
+            sn_free(u);
+        }
+    }
     /* the oscillator: a high saw, little alias below 18 kHz */
     {
         sn_t *u = sn_new(SR);

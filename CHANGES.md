@@ -1,5 +1,11 @@
 # Changes
 
+## 0.2.1
+
+- Arp SPEED works with SYNC on too (the factory programs all sync the arp to the host): from its middle the knob
+  doubles or halves the SYNC division, x16 faster to /16 slower; the display shows the step it makes ("Arp speed
+  (sync)  32nd"). SYNC on Internal still runs free at 40-320 BPM.
+
 ## 0.2.0
 
 - **FADERS** (part edit): switches to a fader page, as on JD-NEIN and SCHULTZ - in the rack's lime, at the panel's own
