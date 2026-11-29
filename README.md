@@ -14,11 +14,12 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 / Standalone for Linux.
 SUPERLOVA öffnet in **4:3** (LFOs, Hüllkurven, Effekte und Keypad als dritte Reihe). Der **4:3**-Taster (in
 *part edit*) schaltet auf das lange Rack und zurück; beide Größen merkt sich das Plugin getrennt.
 
-**FADERS** (ebenfalls in *part edit*) klappt unter dem Panel eine Fader-Sektion aus – wie bei JD-NEIN und SCHULTZ:
+**FADERS** (ebenfalls in *part edit*) schaltet auf eine Fader-Seite um – wie bei JD-NEIN und SCHULTZ, im selben
+Limettengrün und in derselben Fenstergröße wie das Panel (das Plugin wird also nicht größer):
 alle wichtigen Parameter direkt, ohne Menüs und ohne Auswahl-Taster. Fader für Werte (ziehen, Shift: fein,
 Doppelklick: Grundwert, Mausrad), LEDs für wenige Auswahlwerte, kleine Fenster für lange Listen (Klick: Liste,
-Mausrad: weiter), Rechtsklick: das DAW-Menü (MIDI Learn). Panel und Fader zeigen immer dieselben Werte. Nochmal
-drücken: eingeklappt.
+Mausrad: weiter), Rechtsklick: das DAW-Menü (MIDI Learn). Panel und Fader zeigen immer dieselben Werte. Oben
+das Display wie am Panel (Klick: Programme), **PANEL** schaltet zurück, **4:3** wechselt das Format.
 
 ![SUPERLOVA mit Fadern](docs/panel-faders.jpg)
 

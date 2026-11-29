@@ -215,7 +215,7 @@ public:
     void mouseUp(const juce::MouseEvent &) override;
     void mouseDoubleClick(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
-    juce::Rectangle<float> track() const { return { (float)getWidth() * 0.5f - 2.5f, 16.0f, 5.0f, 118.0f }; }
+    juce::Rectangle<float> track() const { return { (float)getWidth() * 0.5f - 2.5f, 16.0f, 5.0f, (float)getHeight() - 32.0f }; }
 private:
     float startV = 0;
 };
@@ -247,14 +247,17 @@ public:
 class Palette : public juce::Component
 {
 public:
-    explicit Palette(Shell &s) : shell(s) {}
-    void layout(float width);                /* builds it for this width; its height follows */
+    explicit Palette(Shell &s);
+    void layout(float width, float height);  /* builds it for the panel's size: it takes the panel's place */
     void paint(juce::Graphics &) override;
     void tick();
     float height() const { return h; }
+    Vfd vfd;                                 /* (the same display as the panel's) */
+    Button back, shape;                      /* PANEL: the rack again; 4:3 */
 private:
     Shell &shell;
     float w = 0, h = 0;
+    juce::Rectangle<float> head;
     std::vector<std::unique_ptr<Control>> ctrls;
     struct Band { juce::Rectangle<float> r; juce::String title; juce::Colour c; };
     std::vector<Band> bands;
@@ -274,7 +277,7 @@ public:
     ~Shell() override;
     SnProcessor &proc;
     int layoutW() const { return (int)panel.width(); }
-    int layoutH() const { return (int)(panel.height() + (paletteOpen() ? palette.height() : 0.0f)); }
+    int layoutH() const { return (int)panel.height(); }   /* (the palette takes the panel's place, at its size) */
     void setLayout(bool compact);
     bool paletteOpen() const { return proc.uiPalette.load() == 1; }
     void setPalette(bool open);

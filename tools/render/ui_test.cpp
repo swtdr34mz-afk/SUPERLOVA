@@ -44,11 +44,11 @@ int main()
         check(sh.zoom.zoomedSection() == -1, "its name again: back");
         int h0 = sh.layoutH();
         sh.setPalette(true);
-        check(sh.layoutH() > h0 + 400 && sh.palette.isVisible(), "FADERS: the palette folds out under the rack");
+        check(sh.layoutH() == h0 && sh.palette.isVisible() && !sh.panel.isVisible(), "FADERS: the fader page in the rack's place, the same size");
         proc.setValue(P_FILT(FP_FREQ), 0.3f);
         check(std::abs(proc.value(P_FILT(FP_FREQ)) - 0.3f) < 0.01f, "the palette and the panel: one value");
         sh.setPalette(false);
-        check(sh.layoutH() == h0, "FADERS again: folded in");
+        check(sh.layoutH() == h0 && sh.panel.isVisible() && !sh.palette.isVisible(), "PANEL: the rack again");
     }
     {
         SnProcessor proc;
