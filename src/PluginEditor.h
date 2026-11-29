@@ -261,6 +261,7 @@ private:
     struct Label { juce::Point<float> at; juce::String s; };
     std::vector<Label> labels;
     std::vector<juce::Rectangle<float>> slots;
+    std::vector<juce::Colour> slotColour;
     juce::Image bg;
     float bgScale = 0;
 };
