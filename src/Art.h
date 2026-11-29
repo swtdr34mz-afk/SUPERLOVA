@@ -40,4 +40,11 @@ void vfdGlass(juce::Graphics &g, juce::Rectangle<float> r);
 void rackSlot(juce::Graphics &g, juce::Rectangle<float> r);
 void rackScrew(juce::Graphics &g, juce::Point<float> c, float r, juce::uint32 seed);
 
+/* the fader palette (as on SCHULTZ and JD-NEIN): a slider cap lit by the lamp (52 x 44 units, its centre at 26, 20;
+   cx, cy: where it stands), its slot, a section's printed band */
+juce::Image cap(juce::uint32 seed, float scale, float cx, float cy);
+constexpr float CAP_W = 52, CAP_H = 44, CAP_CX = 26, CAP_CY = 20;
+void sliderSlot(juce::Graphics &g, juce::Rectangle<float> r);
+void stripe(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour c, juce::uint32 seed);
+
 } // namespace sn_art

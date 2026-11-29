@@ -324,10 +324,13 @@ void Vfd::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails
 }
 
 /* ------------------------------------------------------------------------------------ shell --- */
-Shell::Shell(SnProcessor &p) : proc(p), panel(*this)
+Shell::Shell(SnProcessor &p) : proc(p), palette(*this), panel(*this)
 {
+    addChildComponent(palette);
     addAndMakeVisible(panel);
     panel.setLayout(proc.uiLayout.load() == 1);
+    palette.layout(panel.width());
+    palette.setVisible(paletteOpen());
     zoom.setPanelSize(panel.width(), panel.height());
     zoom.setSections(panel.zoomSections());
     setSize(layoutW(), layoutH());
@@ -340,6 +343,7 @@ void Shell::setLayout(bool compact)
     zoom.zoomTo(-1);
     closeMenu();
     panel.setLayout(compact);
+    palette.layout(panel.width());
     proc.uiLayout.store(compact ? 1 : 0);
     zoom.setPanelSize(panel.width(), panel.height());
     zoom.setSections(panel.zoomSections());
@@ -348,9 +352,20 @@ void Shell::setLayout(bool compact)
     if (onLayout) onLayout();
 }
 
+void Shell::setPalette(bool open)
+{
+    zoom.zoomTo(-1);
+    proc.uiPalette.store(open ? 1 : 0);
+    palette.setVisible(open);
+    setSize(layoutW(), layoutH());
+    zoom.resized();
+    if (onLayout) onLayout();
+}
+
 void Shell::resized()
 {
     panel.setBounds(panel.getBounds().withSize((int)panel.width(), (int)panel.height()));
+    palette.setBounds(0, (int)panel.height(), (int)panel.width(), (int)palette.height());
     zoom.resized();
 }
 Shell::~Shell() { stopTimer(); }
@@ -591,7 +606,7 @@ void Shell::dataStep(int which, int d, bool fine)
     if (menu == M_NONE) { lastTouched = p; touchedAt = juce::Time::getMillisecondCounter(); }
 }
 
-void Shell::timerCallback() { panel.tick(); }
+void Shell::timerCallback() { panel.tick(); if (palette.isVisible()) palette.tick(); }
 
 /* ----------------------------------------------------------------------------------- editor --- */
 SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
@@ -607,16 +622,20 @@ void SnEditor::fitLayout()
 {
     const bool compact = proc.uiLayout.load() == 1;
     const float W = (float)shell.layoutW(), H = (float)shell.layoutH();
-    const float s = juce::jlimit(0.3f, compact ? 1.0f : 1.2f, compact ? proc.uiScaleCompact.load() : proc.uiScale.load());
+    float s = juce::jlimit(0.3f, compact ? 1.0f : 1.2f, compact ? proc.uiScaleCompact.load() : proc.uiScale.load());
+    /* (never taller than the screen: the palette folded out makes it tall) */
+    if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+        s = juce::jmin(s, (float)d->userArea.getHeight() * 0.9f / H, (float)d->userArea.getWidth() * 0.95f / W);
+    s = juce::jmax(0.25f, s);
     ready = false;
     getConstrainer()->setFixedAspectRatio((double)W / H);
-    setResizeLimits((int)(W * 0.3f), (int)(H * 0.3f), (int)(W * (compact ? 1.0f : 1.2f)), (int)(H * (compact ? 1.0f : 1.2f)));
+    setResizeLimits((int)(W * 0.25f), (int)(H * 0.25f), (int)(W * (compact ? 1.0f : 1.2f)), (int)(H * (compact ? 1.0f : 1.2f)));
     ready = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     resized();
 }
 
-SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load(), proc.uiScaleCompact.load(), proc.uiLayout.load()); }
+SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load(), proc.uiScaleCompact.load(), proc.uiLayout.load(), proc.uiPalette.load()); }
 
 void SnEditor::resized()
 {

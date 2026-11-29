@@ -9,13 +9,19 @@ arpeggiator, and the seven effects of every Supernova program (distortion, EQ, c
 chorus / ensemble / rotary, delay, reverb, pan / tremolo). Up to 32 voices.
 VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 / Standalone for Linux.
 
-![SUPERLOVA](docs/panel.png)
-
-Der **4:3**-Taster (in *part edit*) legt das Panel für kleinere Bildschirme um: LFOs, Hüllkurven, Effekte und das
-Keypad kommen als dritte Reihe unter den Rest, *part edit* in die Lücke neben der Filter-Modulation; nochmal drücken:
-zurück zum Rack. Beide Größen merkt sich das Plugin getrennt.
-
 ![SUPERLOVA, 4:3](docs/panel-4x3.png)
+
+SUPERLOVA öffnet in **4:3** (LFOs, Hüllkurven, Effekte und Keypad als dritte Reihe). Der **4:3**-Taster (in
+*part edit*) schaltet auf das lange Rack und zurück; beide Größen merkt sich das Plugin getrennt.
+
+**FADERS** (ebenfalls in *part edit*) klappt unter dem Panel eine Fader-Sektion aus – wie bei JD-NEIN und SCHULTZ:
+alle wichtigen Parameter direkt, ohne Menüs und ohne Auswahl-Taster. Fader für Werte (ziehen, Shift: fein,
+Doppelklick: Grundwert, Mausrad), LEDs für wenige Auswahlwerte, kleine Fenster für lange Listen (Klick: Liste,
+Mausrad: weiter), Rechtsklick: das DAW-Menü (MIDI Learn). Panel und Fader zeigen immer dieselben Werte. Nochmal
+drücken: eingeklappt.
+
+![SUPERLOVA mit Fadern](docs/panel-faders.png)
+
 
 ## Download
 

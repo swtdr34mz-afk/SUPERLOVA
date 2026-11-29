@@ -240,7 +240,10 @@ void PanelView::build()
         /* the layout: the rack, or 4:3 for smaller screens (NIQUE D0's way); in 4:3 it sits by the keypad */
         button("layout", ex + 400, 242, "4:3", [&S] { S.setLayout(!S.panel.isCompact()); }, [this] { return compact ? 1.0f : 0.0f; }, 0,
                { 1820.0f, 1200.0f });
-        plaque = { { (ex + W - EAR) * 0.5f + 150, 182 }, { 1580.0f, 1238.0f } };
+        /* the fader palette under the rack (as on JD-NEIN, SCHULTZ): folds out, folds in */
+        button("faders", ex + 400, 132, "faders", [&S] { S.setPalette(!S.paletteOpen()); }, [&S] { return S.paletteOpen() ? 1.0f : 0.0f; }, 0,
+               { 1820.0f, 1090.0f });
+        plaque = { { W - EAR - 110, 190 }, { 1580.0f, 1238.0f } };
     }
     off = {};
 
