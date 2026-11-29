@@ -1,0 +1,7 @@
+tests/out/
+tests/demo
+*.o
+build/
+build-render/
+shots/
+tools/__pycache__/
