@@ -8,6 +8,7 @@
 #include <atomic>
 #include "sn.h"
 #include "presets.h"
+#include "SwtdRemote.h"
 
 class SnProcessor : public juce::AudioProcessor
 {
@@ -97,6 +98,13 @@ private:
     void handleMidi(const juce::MidiMessage &m);
     void sendParams(bool all);
     void snapshotStored();
+
+public:
+    /* the phone remote (swtd-remote/): the main controls from a phone on the Wi-Fi */
+    swtd::remote::Remote remote{"SUPERLOVA", juce::Colour(0xffc8e62a), this};
+
+private:
+    void setupRemote();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SnProcessor)
 };

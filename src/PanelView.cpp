@@ -245,6 +245,10 @@ void PanelView::build()
         button("faders", ex + 400, 132, "faders", [&S] { S.setPalette(!S.paletteOpen()); }, [&S] { return S.paletteOpen() ? 1.0f : 0.0f; }, 0,
                { 1820.0f, 1090.0f });
         plaque = { { W - EAR - 110, 190 }, { 1580.0f, 1238.0f } };
+        /* PHONE: the phone remote's QR code (lit while the remote is on); in 4:3 above FADERS */
+        auto *phone = button("phone", W - EAR - 110, 262, "phone", {}, [&S] { return S.proc.remote.isEnabled() ? 1.0f : 0.0f; }, 0,
+                             { 1820.0f, 980.0f });
+        phone->onPress = [&S, phone] { S.proc.remote.showPanel(*phone); };
     }
     off = {};
 
