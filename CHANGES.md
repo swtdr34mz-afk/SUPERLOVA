@@ -1,8 +1,11 @@
 # Changes
 
-## 0.3.1
+## 0.4.1
 <!-- no-announce -->
 Fix: the phone remote connects at once - a phone browser's spare connections no longer hold it up, so no more scanning the QR code twice. The PHONE panel now says that Windows and the phone each ask once about network access.
+
+## 0.4.0
+New: TOOLTIPS. Hold the mouse over any knob, fader or button: its name and one line on what it does (the same words as in the new manual). New: the ? button: it opens the manual, and switches the tooltips off and on again (for all swtdr34mz plugins at once).
 
 ## 0.3.0
 New: PHONE REMOTE. Click PHONE (part edit, under the plaque; in 4:3 above FADERS), switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets the filter, the envelopes, the oscillator mix, the effects, Arp / Latch, detune, glide, ALL OFF and the programs - nothing to install. Windows may ask once about network access: allow it for private networks.
