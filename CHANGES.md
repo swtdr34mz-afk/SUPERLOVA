@@ -1,5 +1,8 @@
 # Changes
 
+## 0.4.0
+New: TOOLTIPS. Hold the mouse over any knob, fader or button: its name and one line on what it does (the same words as in the new manual). New: the ? button: it opens the manual, and switches the tooltips off and on again (for all swtdr34mz plugins at once).
+
 ## 0.3.0
 New: PHONE REMOTE. Click PHONE (part edit, under the plaque; in 4:3 above FADERS), switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets the filter, the envelopes, the oscillator mix, the effects, Arp / Latch, detune, glide, ALL OFF and the programs - nothing to install. Windows may ask once about network access: allow it for private networks.
 New: your own phone page: tap EDIT on the phone to choose what is on it - hide controls, add any other control of the plugin, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.

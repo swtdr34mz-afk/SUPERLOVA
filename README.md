@@ -57,6 +57,7 @@ das Display wie am Panel (Klick: Programme), **PANEL** schaltet zurück, **4:3**
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW (MIDI Learn,
   Automation). **CC 74** verschiebt den Cutoff um die Reglerstellung herum, ohne ihn festzuhalten. Mod-Rad, Pitchbend,
   Aftertouch (auch polyphon), Sustain.
+- **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 - **Noch nicht drin:** Vocoder und Audio-Eingänge (brauchen einen Audio-Eingang am Plugin), Performances/Multitimbral,
   die 128 Arp-Pattern-Bänke (statt dessen Up, Down, Up/Down 1 und 2, Order, Random, Chord über 1–4 Oktaven).
 
