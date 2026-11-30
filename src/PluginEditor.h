@@ -15,6 +15,7 @@
  * Every knob: drag (Shift: fine), double-click (its default), the wheel; right-click: the host's own menu for it
  * (MIDI learn, automation). */
 #pragma once
+#include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include <thread>
@@ -347,5 +348,8 @@ private:
     juce::SharedResourcePointer<sn_ui::UiResources> resources;
     sn_ui::Shell shell;
     bool ready = false;
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "superlova", kTips };
+    swtd::HelpButton help { "superlova" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SnEditor)
 };

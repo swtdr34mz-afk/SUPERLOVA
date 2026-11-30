@@ -631,6 +631,14 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     setResizable(true, true);
     shell.onLayout = [this] { fitLayout(); };
     fitLayout();
+    addAndMakeVisible(help);
+    help.place(0.6f, 0.035f, 0.013f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<sn_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
+        return f;
+    });
 }
 
 /* the window's shape for the layout (the rack, or 4:3), at the scale kept for it */
@@ -655,6 +663,7 @@ SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load(), proc.uiScal
 
 void SnEditor::resized()
 {
+    help.place(0.6f, 0.035f, 0.013f);
     float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));
     if (ready) (proc.uiLayout.load() == 1 ? proc.uiScaleCompact : proc.uiScale).store(s);
