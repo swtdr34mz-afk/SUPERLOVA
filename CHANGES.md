@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.0
+New: PHONE REMOTE. Click PHONE (part edit, under the plaque; in 4:3 above FADERS), switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets the filter, the envelopes, the oscillator mix, the effects, Arp / Latch, detune, glide, ALL OFF and the programs - nothing to install. Windows may ask once about network access: allow it for private networks.
+New: your own phone page: tap EDIT on the phone to choose what is on it - hide controls, add any other control of the plugin, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.
+
 ## 0.2.3
 <!-- no-announce -->
 New: a Mac installer (.pkg). Double-click it and the VST3, the AU and the standalone app go into the right folders - no copying and no Terminal (xattr) step any more. The first time, macOS asks once: System Settings -> Privacy & Security -> Open Anyway. Under Customize you can leave parts out.
