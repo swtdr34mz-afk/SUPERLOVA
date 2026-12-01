@@ -633,6 +633,7 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     fitLayout();
     addAndMakeVisible(help);
     help.place(0.6f, 0.035f, 0.013f);
+    swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;

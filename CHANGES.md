@@ -1,5 +1,8 @@
 # Changes
 
+## 0.4.5
+- Fix: the window no longer opens larger than your screen. A fresh install (or a size kept from a bigger screen) now opens at most about 86 % of the screen wide and 78 % high, so the title bar and the resize corner stay in reach - e.g. in Cubase. (Thanks jptoojptoo for the report!)
+
 ## 0.4.4
 - Fix: the reverb's early reflections no longer pull to the left - both sides now get the same level. (Thanks MichealW WA for the report!)
 
