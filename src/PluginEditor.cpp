@@ -58,7 +58,7 @@ Fonts &Fonts::get()
 void Fonts::release() { delete fonts; fonts = nullptr; }
 UiResources::~UiResources() { Fonts::release(); sn_art::releaseCaches(); releasePanelImages(); }
 /* (the panel's print a size up from the original's, so it reads at the window's size - users found it too small) */
-juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h * 1.15f)).withExtraKerningFactor(0.01f); }
+juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h * 1.5f)).withExtraKerningFactor(0.01f); }   /* (1.5: readable on a 1080p screen, the rack at ~58 %) */
 juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(title).withHeight(h)).withExtraKerningFactor(0.0f); }
 juce::Font Fonts::text(float h) const { return juce::Font(juce::FontOptions(ui).withHeight(h)).withExtraKerningFactor(0.03f); }
 
