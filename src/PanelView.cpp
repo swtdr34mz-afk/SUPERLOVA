@@ -577,6 +577,23 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
         font = font.withExtraKerningFactor(t.kern);
         auto at = t.at.at(k);
         float w = juce::GlyphArrangement::getStringWidth(font, t.s);
+        if (t.just == 1) {
+            /* (a centred name no wider than the room to its neighbours on its line: squeezed a little, never into them) */
+            float room = 1.0e6f;
+            for (auto &o : texts)
+                if (&o != &t && o.just == 1) {
+                    auto oa = o.at.at(k);
+                    if (std::abs(oa.y - at.y) < 4.0f && std::abs(oa.x - at.x) > 1.0f) room = std::min(room, std::abs(oa.x - at.x) - 8.0f);
+                }
+            /* (... nor past the edges of the smallest frame it sits in) */
+            const juce::Rectangle<float> *in = nullptr;
+            for (auto &fr : frames) {
+                auto &rr = fr.r.at(k);
+                if (fr.kind != 3 && rr.contains(at) && (in == nullptr || rr.getWidth() < in->getWidth())) in = &rr;
+            }
+            if (in != nullptr) room = std::min(room, 2.0f * std::min(at.x - in->getX(), in->getRight() - at.x) - 8.0f);
+            if (w > room && room > 10.0f) { font = font.withHorizontalScale(juce::jmax(0.65f, room / w)); w = juce::GlyphArrangement::getStringWidth(font, t.s); }
+        }
         float x = t.just == 1 ? at.x - w * 0.5f : t.just == 2 ? at.x - w : at.x;
         g.setFont(font);
         g.setColour(Colour(0x22000000));
