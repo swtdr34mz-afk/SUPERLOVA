@@ -3,6 +3,7 @@
 ## 0.4.4
 - Fix: the reverb's early reflections no longer pull to the left - both sides now get the same level. (Thanks MichealW WA for the report!)
 
+## 0.4.3
 <!-- no-announce -->
 - A preset has a new name (same sound): Lavalampe Pad.
 
