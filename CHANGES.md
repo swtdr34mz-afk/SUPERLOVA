@@ -1,5 +1,9 @@
 # Changes
 
+## 0.4.3
+<!-- no-announce -->
+- A preset has a new name (same sound): Lavalampe Pad.
+
 ## 0.4.2
 - Larger print on the panel, easier to read, also on a 1080p screen (and there the 4:3 button gives an even larger, more compact view). Long names get a little narrower instead of running into their neighbours or the frame.
 

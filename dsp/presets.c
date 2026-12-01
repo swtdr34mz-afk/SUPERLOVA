@@ -2030,7 +2030,7 @@ static const kv_t P39[] = {
 
 const sn_preset_t SN_PRESETS[] = {
     { "Init Prog", "INIT" },
-    { "Supernova Pad", "PADS" },
+    { "Lavalampe Pad", "PADS" },
     { "Lime Strings", "PADS" },
     { "Glass Formants", "PADS" },
     { "Ice Choir", "PADS" },
