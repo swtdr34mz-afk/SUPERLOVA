@@ -321,6 +321,14 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
             float pre = RV_PRE[t] * 0.001f * sr;
             float er = U(pv, P_REV_EARLY) * 1.2f;
             int gated = t == RT_GATED, rev = t == RT_REVERSE;
+            /* the early reflections alternate left and right, the first (the loudest) on the left: each side scaled to
+             * the same energy, so the room doesn't pull to the left (or to the right, reversed) */
+            float eeL = 0.0f, eeR = 0.0f;
+            for (int k = 0; k < 6; k++) {
+                float g = rev ? ER_G[5 - k] * 0.9f : ER_G[k];
+                if (k & 1) eeR += g * g; else eeL += g * g;
+            }
+            const float erGL = sqrtf(0.5f * (eeL + eeR) / eeL), erGR = sqrtf(0.5f * (eeL + eeR) / eeR);
             const float gat = 1.0f - expf(-isr / 0.005f), grel = 1.0f - expf(-isr / 0.02f);
             for (int i = 0; i < n; i++) {
                 f->rev_mix += (mix - f->rev_mix) * smooth;
@@ -376,8 +384,8 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
                     wl *= f->gate_env; wr *= f->gate_env;
                 }
                 float wet = f->rev_mix * 0.55f;
-                l[i] += (wl * 0.5f + el * er) * wet;
-                r[i] += (wr * 0.5f + erl * er) * wet;
+                l[i] += (wl * 0.5f + el * er * erGL) * wet;
+                r[i] += (wr * 0.5f + erl * er * erGR) * wet;
             }
         }
     }
