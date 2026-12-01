@@ -79,7 +79,7 @@ prog("Init Prog",
      "INIT")
 
 # --------------------------------------------------------------------------------------------- PADS ---
-prog("Supernova Pad",
+prog("Lavalampe Pad",
      "PADS",
      osc(1, cents=-9),
      osc(2, cents=8),
