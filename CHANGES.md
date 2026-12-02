@@ -1,5 +1,13 @@
 # Changes
 
+The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
+Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
+post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
+raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
+Discord post follow.
+
+## Unreleased
+
 ## 0.4.6
 - Fix: the window opens at the size you left it at again. The screen check from the last update shrank it too eagerly; now it only steps in when the window really would not fit on your screen. (Thanks Mywpmusic for the report!)
 
