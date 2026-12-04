@@ -622,7 +622,7 @@ void Shell::dataStep(int which, int d, bool fine)
     if (menu == M_NONE) { lastTouched = p; touchedAt = juce::Time::getMillisecondCounter(); }
 }
 
-void Shell::timerCallback() { if (palette.isVisible()) palette.tick(); else panel.tick(); }
+void Shell::timerCallback() { if (int p = watch.poll(proc); p >= 0 && p < SN_NPARAM) touched(p); if (palette.isVisible()) palette.tick(); else panel.tick(); }
 
 /* ----------------------------------------------------------------------------------- editor --- */
 SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
