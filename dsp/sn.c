@@ -70,6 +70,9 @@ struct sn {
     uint32_t rnd;
     int solo;                            /* SOLO: one source heard alone (-1: all) */
     sn_fx_t fx;
+    unsigned char kcount[128];   /* how often a key is down: a DAW may start a note again before ending it */
+    unsigned kagain[128];   /* when it came again (the old note-off follows at once, in a DAW) */
+    unsigned keyclock;
 };
 
 /* ---------------------------------------------------------------------------------- helpers --- */
@@ -1000,10 +1003,11 @@ static void arp_key(sn_t *s, int note, int on)
 }
 
 /* --------------------------------------------------------------------------------- the keys --- */
-void sn_note_on(sn_t *s, int note, float vel)
+static void sn_note_off_k(sn_t *s, int note);
+static void sn_note_on_k(sn_t *s, int note, float vel)
 {
     if (note < 0 || note > 127) return;
-    if (vel <= 0.0f) { sn_note_off(s, note); return; }
+    if (vel <= 0.0f) { sn_note_off_k(s, note); return; }
     vel = vel_curve(s, vel);
     s->hvel[note] = vel;
     if (!s->held[note]) {
@@ -1014,7 +1018,7 @@ void sn_note_on(sn_t *s, int note, float vel)
     play_on(s, note, vel);
 }
 
-void sn_note_off(sn_t *s, int note)
+static void sn_note_off_k(sn_t *s, int note)
 {
     if (note < 0 || note > 127) return;
     s->held[note] = 0;
@@ -1057,6 +1061,7 @@ void sn_sustain(sn_t *s, int on)
 
 void sn_all_off(sn_t *s)
 {
+    memset(s->kcount, 0, sizeof s->kcount);
     for (int i = 0; i < SN_MAXVOICE; i++) { voice_t *v = &s->vo[i]; if (v->on) { v->gate = 0; v->held = 0; env_release(v); } }
     memset(s->held, 0, sizeof s->held); s->norder = 0;
     memset(s->sustained, 0, sizeof s->sustained);
@@ -1066,6 +1071,7 @@ void sn_all_off(sn_t *s)
 /* --------------------------------------------------------------------------------- the render --- */
 void sn_render(sn_t *s, float *l, float *r, int n)
 {
+    s->keyclock += (unsigned)n;
     float l2[CHUNK * 2], r2[CHUNK * 2];
     int pos = 0;
     const float isr = 1.0f / s->sr;
@@ -1145,4 +1151,24 @@ float sn_lfo_now(const sn_t *s, int l)
         return ph < 0.25f ? 4.0f * ph : ph < 0.75f ? 2.0f - 4.0f * ph : 4.0f * ph - 4.0f;
     }
     return s->vo[newest].l[l & 1].out;
+}
+
+/* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old note-off): the key
+   counts twice, and the old note-off does not cut the new note (in the arpeggio or a voice) */
+void sn_note_on(sn_t *s, int note, float vel)
+{
+    if (vel <= 0.0f) { sn_note_off(s, note); return; }
+    if (note < 0 || note > 127) { sn_note_on_k(s, note, vel); return; }
+    int k_ = (note);
+    if (s->kcount[k_] > 0) s->kagain[k_] = s->keyclock;
+    if (s->kcount[k_] < 255) s->kcount[k_]++;
+    sn_note_on_k(s, note, vel);
+}
+void sn_note_off(sn_t *s, int note)
+{
+    if (note < 0 || note > 127) { sn_note_off_k(s, note); return; }
+    int k_ = (note);
+    if (s->kcount[k_] > 1 && s->keyclock - s->kagain[k_] < 1024u) { s->kcount[k_]--; return; }
+    s->kcount[k_] = 0;
+    sn_note_off_k(s, note);
 }
