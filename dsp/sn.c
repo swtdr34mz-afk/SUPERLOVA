@@ -1022,9 +1022,14 @@ void sn_note_off(sn_t *s, int note)
         if (s->order[k] == note) { memmove(&s->order[k], &s->order[k + 1], sizeof(int) * (size_t)(s->norder - k - 1)); s->norder--; break; }
     if (ch(s, P_ARP_ON)) {
         if (s->sustain) { s->sustained[note] = 1; return; }
-        arp_key(s, note, 0); return;
-    }
-    play_off(s, note);
+        arp_key(s, note, 0);
+    } else
+        play_off(s, note);
+    /* the last key up: a voice still gated ends too - one a key started under the patch before a patch change
+       (poly -> mono or arp, unison ...), which the new patch's key-up does not reach; the pedal and LATCH keep theirs */
+    if (s->norder == 0 && !s->sustain && !(ch(s, P_ARP_ON) && ch(s, P_ARP_LATCH)))
+        for (int i = 0; i < s->nvoice; i++)
+            if (s->vo[i].on && s->vo[i].gate) { s->vo[i].gate = 0; env_release(&s->vo[i]); }
 }
 
 void sn_pressure(sn_t *s, float v) { s->press = clampf(v, 0, 1); }
