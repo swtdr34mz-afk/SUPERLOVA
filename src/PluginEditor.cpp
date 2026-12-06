@@ -271,7 +271,7 @@ bool Vfd::refresh()
         a = lineFor(sh, sh.lastTouched);
         b = sh.context(sh.lastTouched);
     } else {
-        int prog = P.getCurrentProgram();
+        int prog = P.currentPatch();
         juce::String name = P.getProgramName(prog).substring(0, 16);
         if (P.edited()) name += "*";
         a = fit(name, P.comparing ? "COMPARE" : (P.arpStep.load() >= 0 ? "Arp" : ""));
@@ -453,7 +453,7 @@ void Shell::choosePatch(juce::Component *near)
     juce::PopupMenu m;
     juce::StringArray cats;
     for (int i = 0; i < SN_NPRESETS; i++) cats.addIfNotAlreadyThere(SN_PRESETS[i].category);
-    int cur = proc.getCurrentProgram();
+    int cur = proc.currentPatch();
     for (auto &c : cats) {
         juce::PopupMenu sub;
         for (int i = 0; i < SN_NPRESETS; i++)
@@ -469,15 +469,15 @@ void Shell::choosePatch(juce::Component *near)
     juce::Component::SafePointer<Shell> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near), [self](int r) {
         if (self == nullptr || r <= 0) return;
-        self->proc.setCurrentProgram(r - 1);
+        self->proc.loadPatch(r - 1);
         self->closeMenu();
     });
 }
 
 void Shell::stepPatch(int d)
 {
-    int n = proc.getNumPrograms();
-    proc.setCurrentProgram(((proc.getCurrentProgram() + d) % n + n) % n);
+    int n = proc.numPatches();
+    proc.loadPatch(((proc.currentPatch() + d) % n + n) % n);
     closeMenu();
     lastTouched = -1;
 }
@@ -500,7 +500,7 @@ void Shell::keypad(int k)
         int n = keypadEntry.getIntValue();
         int idx = bank ? SN_NPRESETS + n - 1 : n;
         keypadEntry.clear();
-        if (idx >= (bank ? SN_NPRESETS : 0) && idx < (bank ? proc.getNumPrograms() : SN_NPRESETS)) { proc.setCurrentProgram(idx); closeMenu(); lastTouched = -1; }
+        if (idx >= (bank ? SN_NPRESETS : 0) && idx < (bank ? proc.numPatches() : SN_NPRESETS)) { proc.loadPatch(idx); closeMenu(); lastTouched = -1; }
         else say(fit("No such program", ""));
     }
 }
@@ -529,7 +529,7 @@ void Shell::startWrite()
     }
     auto b = getLocalArea(&panel.vfd, panel.vfd.getLocalBounds());
     nameEntry->setBounds(juce::Rectangle<int>(b.getX(), b.getBottom() + 14, b.getWidth(), 76).constrainedWithin(getLocalBounds()));
-    juce::String nm = proc.getProgramName(proc.getCurrentProgram());
+    juce::String nm = proc.getProgramName(proc.currentPatch());
     nameEntry->setText(nm == "Init Prog" ? "" : nm, false);
     nameEntry->setVisible(true);
     nameEntry->toFront(true);

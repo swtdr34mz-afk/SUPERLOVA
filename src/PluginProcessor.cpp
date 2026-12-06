@@ -85,9 +85,9 @@ void SnProcessor::setupRemote()
     remote.addParam("glide", "Glide", "PERFORM");
     remote.addAction("alloff", "All Off", "PERFORM", [this] { panicRequest = 1; }, K::pad);
     remote.setPresetHooks([this](int d) {
-                              const int n = getNumPrograms();
+                              const int n = numPatches();
                               if (n > 0)
-                                  setCurrentProgram((juce::jlimit(0, n - 1, program) + d + n) % n);
+                                  loadPatch((juce::jlimit(0, n - 1, program) + d + n) % n);
                           },
                           [this] { return getProgramName(program); });
     remote.start();
@@ -253,8 +253,16 @@ void SnProcessor::programValues(int index, std::vector<float> &v)
 
 void SnProcessor::setCurrentProgram(int index)
 {
-    if (index < 0 || index >= getNumPrograms()) return;
+    /* from the host: the program it already shows is no change (it echoes its own value back, after a state too) */
+    if (index < 0 || index >= SN_NPRESETS || index == getCurrentProgram()) return;
+    loadPatch(index);
+}
+
+void SnProcessor::loadPatch(int index)
+{
+    if (index < 0 || index >= numPatches()) return;
     program = index;
+    if (index < SN_NPRESETS) hostProgram = index;
     comparing = false;
     std::vector<float> v;
     programValues(index, v);
@@ -302,7 +310,7 @@ void SnProcessor::copyOsc(int from, int to)
 const juce::String SnProcessor::getProgramName(int index)
 {
     if (index >= 0 && index < SN_NPRESETS) return SN_PRESETS[index].name;
-    if (index >= SN_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - SN_NPRESETS)].name;
+    if (index >= SN_NPRESETS && index < numPatches()) return userPresets[(size_t)(index - SN_NPRESETS)].name;
     return {};
 }
 
@@ -360,6 +368,8 @@ void SnProcessor::getStateInformation(juce::MemoryBlock &dest)
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
+    xml->setAttribute("hostProgram", hostProgram);
+    xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiScaleCompact", (double)uiScaleCompact.load());
     xml->setAttribute("uiLayout", uiLayout.load());
@@ -371,7 +381,14 @@ void SnProcessor::setStateInformation(const void *data, int size)
 {
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
-    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 1));
+    program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 1));
+    hostProgram = juce::jlimit(0, SN_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < SN_NPRESETS ? program : 0));
+    if (program < SN_NPRESETS) hostProgram = program;
+    /* a user patch: found by its name (the folder may have changed since) */
+    auto savedName = xml->getStringAttribute("patchName");
+    if (savedName.isNotEmpty() && program >= SN_NPRESETS && patchName(program) != savedName)
+        for (int i = SN_NPRESETS; i < numPatches(); i++)
+            if (patchName(i) == savedName) { program = i; break; }
     uiScale.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale(false))));
     uiScaleCompact.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScaleCompact", (double)lastScale(true))));
     uiLayout.store(juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", lastLayout())));
