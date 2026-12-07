@@ -325,9 +325,9 @@ void PanelView::build()
             button(juce::String("dst ") + dst[k], qx + 42, y, dst[k], [&S, k] { S.oscDst = k; }, [&S, k] { return S.oscDst == k ? 1.0f : 0.0f; });
             button(juce::String("src ") + src[k], qx + 220, y, src[k], [&S, k] { S.oscSrc = k; }, [&S, &P, k] {
                 if (S.oscSrc == k) return 1.0f;
-                /* (a route in use, dimly) */
+                /* (a route in use: the cap stays dark, a pilot LED beside it) */
                 int save = S.oscSrc; S.oscSrc = k; int t = S.modTarget(); S.oscSrc = save;
-                return t >= 0 && sn_u127(P.value(t)) != 64 ? 0.22f : 0.0f;
+                return t >= 0 && sn_u127(P.value(t)) != 64 ? -1.0f : 0.0f;
             });
         }
         knob([&S] { return S.levelTarget(); }, "level", qx + 131, oy + 190, KS, C_RED)->onDead = [&S] { S.say("Not Available", {}); };
@@ -375,7 +375,7 @@ void PanelView::build()
         for (int k = 0; k < 5; k++)
             button(juce::String("fsrc ") + src[k], gx + 180, oy + 118 + (float)k * 72, src[k], [&S, k] { S.filtSrc = k; }, [&S, &P, k] {
                 if (S.filtSrc == k) return 1.0f;
-                return sn_u127(P.value(P_FILT(FP_MOD_FREQ + k))) != 64 || sn_u127(P.value(P_FILT(FP_MOD_RES + k))) != 64 ? 0.22f : 0.0f;
+                return sn_u127(P.value(P_FILT(FP_MOD_FREQ + k))) != 64 || sn_u127(P.value(P_FILT(FP_MOD_RES + k))) != 64 ? -1.0f : 0.0f;
             });
         knob([&S] { return P_FILT(FP_MOD_FREQ + S.filtSrc); }, "freq", gx + 76, oy + 190, KS, C_TEAL, true);
         knob([&S] { return P_FILT(FP_MOD_RES + S.filtSrc); }, "reso/width", gx + 76, oy + 370, KS, C_TEAL, true);

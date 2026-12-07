@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: the mod source buttons (osc and filter modulation) no longer glow as if still on after you switch away. A route still in use now shows as a small LED next to the button, the button itself stays dark.
 
 ## 0.4.16
 <!-- no-announce -->
