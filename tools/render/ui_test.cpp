@@ -38,6 +38,8 @@ int main()
         check(std::abs(ed.getWidth() - W / 2) <= 2, "back to the rack: its own size again");
         auto secs = sh.panel.zoomSections();
         check(secs.size() >= 12, "the sections can be zoomed");
+        swtd::HelpSettings::setZoom(true);   /* (off by default: the ? menu turns it on) */
+        sh.refreshZoom();
         sh.zoom.zoomTo(0);
         check(sh.zoom.zoomedSection() == 0, "a section zoomed");
         sh.zoom.zoomTo(0);
