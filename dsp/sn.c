@@ -5,6 +5,7 @@
  * Modulation is worked out every 8 samples (the oscillators' and the filter's coefficients glide between). */
 #include "sn.h"
 #include "fx.h"
+#include "swtd_vcm.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,6 +50,8 @@ struct sn {
     float sr, sr2;
     float v[SN_NPARAM];
     voice_t vo[SN_MAXVOICE];
+    swtd_vcm_card_t vcm[SN_MAXVOICE * 2];   /* VCM: two cards per voice (the oscillators take them in turn) */
+    float vcm_at;
     int nvoice;                          /* the polyphony chosen */
     int age;
     /* playing */
@@ -212,6 +215,7 @@ sn_t *sn_new(float sample_rate)
     sn_t *s = calloc(1, sizeof *s);
     if (!s) return 0;
     s->rnd = 0x5eed1234u;
+    swtd_vcm_make(s->vcm, SN_MAXVOICE, 2, swtd_vcm_seed("superlova"), 0.0f);   /* (VCM off: neutral cards) */
     s->arp_rnd = 0x1234abcdu;
     for (int i = 0; i < SN_NPARAM; i++) s->v[i] = sn_param_info(i)->def;
     s->wheel = 0; s->bright = 0.5f;
@@ -469,6 +473,9 @@ static float lfo_run(sn_t *s, voice_t *v, int l, int n)
 /* a voice's modulation for the next chunk: the oscillators' steps, the levels, the filter */
 static void voice_control(sn_t *s, voice_t *v, int n2)
 {
+    /* VCM: this voice's cards (made again only when the amount changes) */
+    if (u(s, P_VCM) != s->vcm_at) { s->vcm_at = u(s, P_VCM); swtd_vcm_make(s->vcm, SN_MAXVOICE, 2, swtd_vcm_seed("superlova"), s->vcm_at); }
+    const swtd_vcm_card_t *vc = &s->vcm[(v - s->vo) * 2];
     float src[NSRC];
     src[SRC_LFO1] = lfo_run(s, v, 0, n2);
     src[SRC_LFO2] = lfo_run(s, v, 1, n2);
@@ -506,7 +513,7 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         }
         float kt = u(s, P_OSC(o, OP_PITCH));
         float semi = (float)(ch(s, P_OSC(o, OP_SEMI)) - 36) + bp(s, P_OSC(o, OP_CENTS)) * 0.984f;
-        float pitch = 60.0f + (base - 60.0f) * kt + semi + s->bend * (float)(ch(s, P_OSC(o, OP_BEND)) - 12) + os->drift * drift;
+        float pitch = 60.0f + (base - 60.0f) * kt + semi + s->bend * (float)(ch(s, P_OSC(o, OP_BEND)) - 12) + os->drift * drift + vc[o & 1].cents * 0.01f;
         float pm = 0.0f;
         for (int k = 0; k < 2; k++) { float d = MD(DST_PITCH, k); pm += d * fabsf(d) * 24.0f * src[k]; }
         for (int k = 2; k < 4; k++) { float d = MD(DST_PITCH, k); pm += d * fabsf(d) * 48.0f * src[k]; }
@@ -587,10 +594,10 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         rm += bp(s, P_FILT(FP_RES_AT_LFO2)) * press * src[SRC_LFO2];
         oct += bp(s, P_FILT(FP_FQ_AT)) * 5.0f * press;
         rm += bp(s, P_FILT(FP_RES_AT)) * press;
-        oct += (s->bright - 0.5f) * 8.0f;
+        oct += (s->bright - 0.5f) * 8.0f + vc[0].cutoff;
         float fc = 16.0f * exp2f(oct);
         fc = clampf(fc, 10.0f, 0.46f * s->sr2);
-        float res = u(s, P_FILT(FP_RES));
+        float res = clampf(u(s, P_FILT(FP_RES)) + vc[0].reso, 0.0f, 1.0f);
         if (ch(s, P_FILT(FP_SPECIAL))) {
             float wd = u(s, P_FILT(FP_WIDTH)) * 127.0f + rm * 48.0f;
             wd = clampf(wd, 0.0f, 127.0f);
@@ -629,7 +636,7 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
     const int ftype = ch(s, P_FILT(FP_TYPE)), slope = ch(s, P_FILT(FP_SLOPE));
     const int bypass = ch(s, P_FILT(FP_BYPASS));
     const int wave[3] = { ch(s, P_OSC(0, OP_WAVE)), ch(s, P_OSC(1, OP_WAVE)), ch(s, P_OSC(2, OP_WAVE)) };
-    const float dt = 1.0f / s->sr2;
+    const float dt = 1.0f / s->sr2 / s->vcm[(v - s->vo) * 2].env;   /* (VCM: its envelopes a shade quicker or slower) */
     const float pl = sqrtf(0.5f * (1.0f - v->pan)), pr = sqrtf(0.5f * (1.0f + v->pan));
     const float hk = 1.6f;
     const float drive = v->drive, bias = v->bias, bias_t = fast_tanh(bias);
@@ -741,7 +748,7 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
         }
         if (bypass) y += osum * 0.5f;
         /* the amplifier */
-        float a = e1 * v->e[0].depth * v->damp_;
+        float a = e1 * v->e[0].depth * v->damp_ * s->vcm[(v - s->vo) * 2].level;
         float o = y * a * 0.3f;
         l2[i] += o * pl;
         r2[i] += o * pr;

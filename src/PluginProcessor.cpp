@@ -69,6 +69,7 @@ void SnProcessor::setupRemote()
     for (auto [id, label] : {std::pair{"f_freq", "Frequency"}, {"f_res", "Resonance"}, {"f_drive", "Overdrive"}, {"f_track", "Key Track"},
                              {"f_freq_env2", "Env 2 > Freq"}, {"f_freq_lfo1", "LFO 1 > Freq"}})
         remote.addParam(id, label, "FILTER");
+    remote.addParam("vcm", "VCM", "FILTER");
     for (auto [id, label] : {std::pair{"e1_a", "Amp Attack"}, {"e1_d", "Amp Decay"}, {"e1_s", "Amp Sustain"}, {"e1_r", "Amp Release"},
                              {"e2_a", "Env 2 Attack"}, {"e2_d", "Env 2 Decay"}, {"e2_s", "Env 2 Sustain"}, {"e2_r", "Env 2 Release"}})
         remote.addParam(id, label, "ENVELOPES");

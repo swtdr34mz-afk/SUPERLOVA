@@ -198,7 +198,7 @@ void Palette::layout(float width, float height)
         secs.push_back({ "LFO " + juce::String(l + 1), C_BLUE, { L(P_LFO(l, LP_WAVE), "wave", { "square", "saw", "tri", "s/h" }),
                          L(P_LFO(l, LP_RANGE), "range", { "slow", "normal", "fast" }), F(P_LFO(l, LP_SPEED), "speed"), F(P_LFO(l, LP_DELAY), "delay") } });
     secs.push_back({ "VOICE", C_RED, { F(P_PORTA, "porta"), L(P_POLYPHONY, "voices", { "poly", "mono" }), L(P_UNISON, "unison", OFFON),
-                     Sl(P_UNI_VOICES, "unison voices", P_GLIDE, "glide"), F(P_UNI_DETUNE, "detune"), F(P_DRIFT, "drift") } });
+                     Sl(P_UNI_VOICES, "unison voices", P_GLIDE, "glide"), F(P_UNI_DETUNE, "detune"), F(P_DRIFT, "drift"), F(P_VCM, "vcm") } });
     secs.push_back({ "ARPEGGIATOR", C_MAG, { L(P_ARP_ON, "arp", OFFON), Sl(P_ARP_PATTERN, "pattern", P_ARP_SYNC, "sync"),
                      L(P_ARP_OCT, "octaves", { "1 oct", "2 oct", "3 oct", "4 oct" }), F(P_ARP_SPEED, "speed"), F(P_ARP_GATE, "gate"),
                      L(P_ARP_LATCH, "latch", OFFON) } });

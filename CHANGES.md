@@ -7,6 +7,10 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+[minor]
+- New: VCM (the fader view, VOICE, also on the phone): every voice gets its own small, fixed character - its oscillators a few cents off, its filter a little brighter or darker, its envelopes a shade quicker or slower - like a real instrument built from voice cards. 0 = off, so existing sounds stay as they are.
+- More air for the print: the arpeggiator's keys and the filter's lower knobs moved up, so no label sits on a line any more.
+- The ? now sits right beside PHONE, and Section zoom can be switched on or off there (off by default).
 
 ## 0.4.17
 - Fix: the oscillator buttons no longer leave you guessing what is on. A lit button is the one you are editing; a small LED next to it shows what is in use: a source that is heard (osc 1-3, 1*3, 2*3, noise), a destination that is modulated (mix, pitch, width, sync, hardness) and a mod source with a route (osc and filter).

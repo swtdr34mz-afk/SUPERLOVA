@@ -346,11 +346,13 @@ Shell::Shell(SnProcessor &p) : proc(p), palette(*this), panel(*this)
     palette.setVisible(paletteOpen());
     panel.setVisible(!paletteOpen());
     zoom.setPanelSize(panel.width(), panel.height());
-    zoom.setSections(panel.zoomSections());
+    refreshZoom();
     setSize(layoutW(), layoutH());
     zoom.resized();
     startTimerHz(30);
 }
+
+void Shell::refreshZoom() { zoom.setSections(swtd::HelpSettings::zoom() ? panel.zoomSections() : std::vector<szoom::Section>()); }
 
 void Shell::setLayout(bool compact)
 {
@@ -360,7 +362,7 @@ void Shell::setLayout(bool compact)
     palette.layout(panel.width(), panel.height());
     proc.uiLayout.store(compact ? 1 : 0);
     zoom.setPanelSize(panel.width(), panel.height());
-    zoom.setSections(panel.zoomSections());
+    refreshZoom();
     setSize(layoutW(), layoutH());
     zoom.resized();
     if (onLayout) onLayout();
@@ -632,7 +634,9 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     shell.onLayout = [this] { fitLayout(); };
     fitLayout();
     addAndMakeVisible(help);
-    help.place(0.6f, 0.035f, 0.013f);
+    help.withZoom();
+    help.onChange = [this] { shell.refreshZoom(); };
+    placeHelp();
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -662,9 +666,19 @@ void SnEditor::fitLayout()
 
 SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load(), proc.uiScaleCompact.load(), proc.uiLayout.load(), proc.uiPalette.load()); }
 
+/* the "?": right beside the PHONE button (in 4:3 above it) */
+void SnEditor::placeHelp()
+{
+    const float W = shell.panel.width(), H = shell.panel.height();
+    if (!shell.panel.isCompact())
+        help.placeBesidePhone({2776.0f, 240.0f, 44.0f, 44.0f}, W, H);
+    else
+        help.place(1820.0f / W, 934.0f / H, 30.0f / W);   /* (4:3: just above it - the keys are close on the left, the frame on the right) */
+}
+
 void SnEditor::resized()
 {
-    help.place(0.6f, 0.035f, 0.013f);
+    placeHelp();
     float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));
     if (ready) (proc.uiLayout.load() == 1 ? proc.uiScaleCompact : proc.uiScale).store(s);

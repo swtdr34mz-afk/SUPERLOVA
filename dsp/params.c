@@ -282,6 +282,7 @@ static void build(void)
     UNI(P_PAN_SPEED, "pan_speed", "Pan speed", "Pan speed", 40.0f / 127.0f);
     UNI(P_PAN_DEPTH, "pan_depth", "Pan depth", "Pan depth", 80.0f / 127.0f);
 
+    UNI(P_VCM, "vcm", "VCM", "VCM", 0.0f);
     CH(P_VOICES, "voices", "Voices", "Polyphony (voices)", VOICES, 2);
     BI(P_TUNE, "tune", "Master tune", "Master tune", 0);
     CH(P_VEL_CURVE, "vel_curve", "Velocity curve", "Velocity curve", VCURVE, 1);
