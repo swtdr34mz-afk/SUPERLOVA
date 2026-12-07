@@ -170,11 +170,11 @@ void PanelView::build()
     }
     /* ---------------------------------------------------------------- the arpeggiator */
     section({ mx, 153, 520, 192 }, "Arpeggiator", mx + 18, 192, C_MAG, 28.0f);
-    button("arp menu", mx + 50, 238, "menu", menuBtn(M_ARP), isMenu(M_ARP));
-    button("arp on", mx + 134, 238, "on/off", toggle(P_ARP_ON), onoff(P_ARP_ON))->param = [] { return P_ARP_ON; };
-    button("arp latch", mx + 218, 238, "latch", toggle(P_ARP_LATCH), onoff(P_ARP_LATCH));
-    button("arp mute", mx + 134, 302, "mute", toggle(P_ARP_MUTE), onoff(P_ARP_MUTE));
-    button("arp keysync", mx + 218, 302, "key sync", toggle(P_ARP_KEYSYNC), onoff(P_ARP_KEYSYNC));
+    button("arp menu", mx + 50, 226, "menu", menuBtn(M_ARP), isMenu(M_ARP));
+    button("arp on", mx + 134, 226, "on/off", toggle(P_ARP_ON), onoff(P_ARP_ON))->param = [] { return P_ARP_ON; };
+    button("arp latch", mx + 218, 226, "latch", toggle(P_ARP_LATCH), onoff(P_ARP_LATCH));
+    button("arp mute", mx + 134, 290, "mute", toggle(P_ARP_MUTE), onoff(P_ARP_MUTE));
+    button("arp keysync", mx + 218, 290, "key sync", toggle(P_ARP_KEYSYNC), onoff(P_ARP_KEYSYNC));
     knob([] { return P_ARP_SPEED; }, "speed", mx + 330, 252, KD, C_MAG);
     knob([] { return P_ARP_GATE; }, "gate time", mx + 450, 252, KD, C_MAG);
 
@@ -364,8 +364,8 @@ void PanelView::build()
             }, [&P, k] { return P.value(P_FILT(FP_SPECIAL)) < 0.5f && (int)std::lround(P.value(P_FILT(FP_TYPE))) == k ? 1.0f : 0.0f; });
         knob([] { return P_FILT(FP_FREQ); }, "frequency", fx + 80, oy + 265, KD, C_TEAL);
         knob([] { return P_FILT(FP_RES); }, "resonance", fx + 215, oy + 265, KD, C_TEAL);
-        knob([] { return P_FILT(FP_DRIVE); }, "overdrive", fx + 80, oy + 392, KD, C_TEAL);
-        knob([] { return P_FILT(FP_QNORM); }, "Q norm", fx + 215, oy + 392, KD, C_TEAL);
+        knob([] { return P_FILT(FP_DRIVE); }, "overdrive", fx + 80, oy + 384, KD, C_TEAL);
+        knob([] { return P_FILT(FP_QNORM); }, "Q norm", fx + 215, oy + 384, KD, C_TEAL);
     }
     float gx = fx + 300;
     section({ gx, oy, 220, 465 }, "modulation", gx + 40, oy + 38, C_TEAL, 24.0f, true);
