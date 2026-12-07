@@ -7,7 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- Fix: the mod source buttons (osc and filter modulation) no longer glow as if still on after you switch away. A route still in use now shows as a small LED next to the button, the button itself stays dark.
+- Fix: the oscillator buttons no longer leave you guessing what is on. A lit button is the one you are editing; a small LED next to it shows what is in use: a source that is heard (osc 1-3, 1*3, 2*3, noise), a destination that is modulated (mix, pitch, width, sync, hardness) and a mod source with a route (osc and filter).
 
 ## 0.4.16
 <!-- no-announce -->

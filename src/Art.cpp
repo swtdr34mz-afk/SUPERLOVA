@@ -417,8 +417,10 @@ void powerButton(juce::Graphics &g, juce::Rectangle<float> r)
 void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, bool down, juce::uint32 seed)
 {
     Rng rn(seed);
-    /* lit < 0: the cap stays dark, a small pilot LED beside it says "a route from here is in use" */
-    const bool pilot = lit < -0.5f;
+    /* the pilot LED beside the cap ("in use": a route, a source that is heard): lit < 0 the LED alone, lit >= 2 the
+       cap (lit - 2) and the LED */
+    const bool pilot = lit < -0.5f || lit > 1.5f;
+    if (lit > 1.5f) lit -= 2.0f;
     lit = juce::jlimit(0.0f, 1.0f, lit);
     /* the glow on the panel round it */
     if (lit > 0.02f) {
