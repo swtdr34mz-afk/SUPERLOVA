@@ -9,7 +9,7 @@ Discord post follow.
 ## Unreleased
 [minor]
 - New: VCM (the fader view, VOICE, also on the phone): every voice gets its own small, fixed character - its oscillators a few cents off, its filter a little brighter or darker, its envelopes a shade quicker or slower - like a real instrument built from voice cards. 0 = off, so existing sounds stay as they are.
-- Section zoom can be switched on or off in the ? (off by default).
+- The ? now sits right beside PHONE, and Section zoom can be switched on or off there (off by default).
 
 ## 0.4.16
 <!-- no-announce -->

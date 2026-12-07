@@ -341,6 +341,7 @@ class SnEditor : public juce::AudioProcessorEditor
 public:
     explicit SnEditor(SnProcessor &);
     ~SnEditor() override;
+    void placeHelp();
     void resized() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0b0b0c)); }
     sn_ui::Shell &getShell() { return shell; }

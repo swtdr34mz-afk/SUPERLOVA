@@ -636,7 +636,7 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     addAndMakeVisible(help);
     help.withZoom();
     help.onChange = [this] { shell.refreshZoom(); };
-    help.place(0.6f, 0.035f, 0.013f);
+    placeHelp();
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -666,9 +666,19 @@ void SnEditor::fitLayout()
 
 SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load(), proc.uiScaleCompact.load(), proc.uiLayout.load(), proc.uiPalette.load()); }
 
+/* the "?": right beside the PHONE button (in 4:3 left of it: the cheek is close on the right) */
+void SnEditor::placeHelp()
+{
+    const float W = shell.panel.width(), H = shell.panel.height();
+    if (!shell.panel.isCompact())
+        help.placeBesidePhone({2776.0f, 240.0f, 44.0f, 44.0f}, W, H);
+    else
+        help.place((1820.0f - 22.0f - 12.0f - 20.0f) / W, 980.0f / H, 40.0f / W);
+}
+
 void SnEditor::resized()
 {
-    help.place(0.6f, 0.035f, 0.013f);
+    placeHelp();
     float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));
     if (ready) (proc.uiLayout.load() == 1 ? proc.uiScaleCompact : proc.uiScale).store(s);
