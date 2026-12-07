@@ -417,6 +417,10 @@ void powerButton(juce::Graphics &g, juce::Rectangle<float> r)
 void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, bool down, juce::uint32 seed)
 {
     Rng rn(seed);
+    /* the pilot LED beside the cap ("in use": a route, a source that is heard): lit < 0 the LED alone, lit >= 2 the
+       cap (lit - 2) and the LED */
+    const bool pilot = lit < -0.5f || lit > 1.5f;
+    if (lit > 1.5f) lit -= 2.0f;
     lit = juce::jlimit(0.0f, 1.0f, lit);
     /* the glow on the panel round it */
     if (lit > 0.02f) {
@@ -449,6 +453,16 @@ void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, b
     if (rn.next() > 0.7f) {
         float a = rn.next() * 6.28f, d = rn.next() * dr * 0.7f;
         g.setColour(Colour(0x70d8d4cc)); g.fillEllipse(c.x + std::cos(a) * d, cy + std::sin(a) * d, 0.9f, 0.7f);
+    }
+    if (pilot) {
+        /* a 3 mm LED in a black bezel, up and right of the cap: clearly not the button itself */
+        juce::Point<float> p(c.x + r + 10.0f, c.y - r - 1.0f);
+        juce::ColourGradient halo(Colour(0x55ff2a12), p.x, p.y, Colour(0x00ff2a12), p.x + 9.0f, p.y, true);
+        g.setGradientFill(halo); g.fillEllipse(p.x - 9.0f, p.y - 9.0f, 18.0f, 18.0f);
+        g.setColour(Colour(0xff0a0a0b)); g.fillEllipse(p.x - 4.2f, p.y - 4.2f, 8.4f, 8.4f);
+        juce::ColourGradient led(Colour(0xffffb08a), p.x + 0.8f, p.y - 1.0f, Colour(0xffc0180c), p.x - 2.6f, p.y + 2.8f, true);
+        g.setGradientFill(led); g.fillEllipse(p.x - 3.0f, p.y - 3.0f, 6.0f, 6.0f);
+        g.setColour(Colour(0xb0ffffff)); g.fillEllipse(p.x + 0.2f, p.y - 2.0f, 1.6f, 1.1f);
     }
 }
 

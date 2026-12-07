@@ -282,7 +282,12 @@ void PanelView::build()
                 S.oscSel = k;
                 if (P.solo.load() >= 0) P.solo.store(k);
                 if (S.menu == M_OSC && k >= 3) S.closeMenu();
-            }, [&S, k] { return S.oscSel == k ? 1.0f : 0.0f; });
+            }, [&P, &S, k] {
+                /* the cap: the one being edited; the pilot LED: this source is heard (its mix up) */
+                int mix = k < 3 ? P_OSC(k, OP_MIX) : k < 5 ? P_RING(k - 3, RP_MIX) : P_NOISE(NP_MIX);
+                bool heard = sn_u127(P.value(mix)) > 0;
+                return (S.oscSel == k ? 1.0f : 0.0f) + (heard ? (S.oscSel == k ? 2.0f : -1.0f) : 0.0f);
+            });
         }
         /* the waves (the chosen oscillator's), the FM switches */
         auto wave = [&S, &P](int w) {
@@ -322,12 +327,20 @@ void PanelView::build()
         const char *src[5] = { "lfo 1", "lfo 2", "env 2", "env 3", "wheel" };
         for (int k = 0; k < 5; k++) {
             float y = oy + 118 + (float)k * 72;
-            button(juce::String("dst ") + dst[k], qx + 42, y, dst[k], [&S, k] { S.oscDst = k; }, [&S, k] { return S.oscDst == k ? 1.0f : 0.0f; });
+            button(juce::String("dst ") + dst[k], qx + 42, y, dst[k], [&S, k] { S.oscDst = k; }, [&S, &P, k] {
+                /* the pilot LED: some source modulates this destination (of the chosen oscillator) */
+                bool used = false;
+                int sd = S.oscDst, ss = S.oscSrc; S.oscDst = k;
+                for (int q = 0; q < 5 && !used; q++) { S.oscSrc = q; int t = S.modTarget(); used = t >= 0 && sn_u127(P.value(t)) != 64; }
+                S.oscDst = sd; S.oscSrc = ss;
+                bool sel = S.oscDst == k;
+                return used ? (sel ? 3.0f : -1.0f) : (sel ? 1.0f : 0.0f);
+            });
             button(juce::String("src ") + src[k], qx + 220, y, src[k], [&S, k] { S.oscSrc = k; }, [&S, &P, k] {
-                if (S.oscSrc == k) return 1.0f;
-                /* (a route in use, dimly) */
+                /* (a route in use: a pilot LED beside it; the cap: the source being edited) */
                 int save = S.oscSrc; S.oscSrc = k; int t = S.modTarget(); S.oscSrc = save;
-                return t >= 0 && sn_u127(P.value(t)) != 64 ? 0.22f : 0.0f;
+                bool used = t >= 0 && sn_u127(P.value(t)) != 64, sel = S.oscSrc == k;
+                return used ? (sel ? 3.0f : -1.0f) : (sel ? 1.0f : 0.0f);
             });
         }
         knob([&S] { return S.levelTarget(); }, "level", qx + 131, oy + 190, KS, C_RED)->onDead = [&S] { S.say("Not Available", {}); };
@@ -374,8 +387,8 @@ void PanelView::build()
         const char *src[5] = { "lfo 1", "lfo 2", "env 2", "env 3", "wheel" };
         for (int k = 0; k < 5; k++)
             button(juce::String("fsrc ") + src[k], gx + 180, oy + 118 + (float)k * 72, src[k], [&S, k] { S.filtSrc = k; }, [&S, &P, k] {
-                if (S.filtSrc == k) return 1.0f;
-                return sn_u127(P.value(P_FILT(FP_MOD_FREQ + k))) != 64 || sn_u127(P.value(P_FILT(FP_MOD_RES + k))) != 64 ? 0.22f : 0.0f;
+                bool used = sn_u127(P.value(P_FILT(FP_MOD_FREQ + k))) != 64 || sn_u127(P.value(P_FILT(FP_MOD_RES + k))) != 64, sel = S.filtSrc == k;
+                return used ? (sel ? 3.0f : -1.0f) : (sel ? 1.0f : 0.0f);
             });
         knob([&S] { return P_FILT(FP_MOD_FREQ + S.filtSrc); }, "freq", gx + 76, oy + 190, KS, C_TEAL, true);
         knob([&S] { return P_FILT(FP_MOD_RES + S.filtSrc); }, "reso/width", gx + 76, oy + 370, KS, C_TEAL, true);
