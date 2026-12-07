@@ -92,6 +92,7 @@ enum {
     P_DLY, P_DLY_TIME, P_DLY_SYNC, P_DLY_FB, P_DLY_RATIO, P_DLY_WIDTH, P_DLY_DAMP, P_DLY_WHEEL,
     P_REV, P_REV_TYPE, P_REV_DECAY, P_REV_EARLY, P_REV_DAMP, P_REV_WHEEL,
     P_PAN, P_PAN_TYPE, P_PAN_SPEED, P_PAN_DEPTH,
+    P_VCM,                               /* VCM: each voice card its own small character (0: off) */
     /* the instrument (not the program's) */
     P_VOICES, P_TUNE, P_VEL_CURVE, P_VOLUME, P_TRANSPOSE,
     SN_NPARAM

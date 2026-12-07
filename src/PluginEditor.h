@@ -280,6 +280,7 @@ private:
 class Shell : public juce::Component, private juce::Timer
 {
 public:
+    void refreshZoom();   /* Section zoom on / off (the ?): the sections' tabs shown or not */
     explicit Shell(SnProcessor &p);
     ~Shell() override;
     SnProcessor &proc;

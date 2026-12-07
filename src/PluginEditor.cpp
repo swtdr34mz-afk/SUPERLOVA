@@ -346,11 +346,13 @@ Shell::Shell(SnProcessor &p) : proc(p), palette(*this), panel(*this)
     palette.setVisible(paletteOpen());
     panel.setVisible(!paletteOpen());
     zoom.setPanelSize(panel.width(), panel.height());
-    zoom.setSections(panel.zoomSections());
+    refreshZoom();
     setSize(layoutW(), layoutH());
     zoom.resized();
     startTimerHz(30);
 }
+
+void Shell::refreshZoom() { zoom.setSections(swtd::HelpSettings::zoom() ? panel.zoomSections() : std::vector<szoom::Section>()); }
 
 void Shell::setLayout(bool compact)
 {
@@ -360,7 +362,7 @@ void Shell::setLayout(bool compact)
     palette.layout(panel.width(), panel.height());
     proc.uiLayout.store(compact ? 1 : 0);
     zoom.setPanelSize(panel.width(), panel.height());
-    zoom.setSections(panel.zoomSections());
+    refreshZoom();
     setSize(layoutW(), layoutH());
     zoom.resized();
     if (onLayout) onLayout();
@@ -632,6 +634,8 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     shell.onLayout = [this] { fitLayout(); };
     fitLayout();
     addAndMakeVisible(help);
+    help.withZoom();
+    help.onChange = [this] { shell.refreshZoom(); };
     help.place(0.6f, 0.035f, 0.013f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
