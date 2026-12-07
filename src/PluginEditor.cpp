@@ -666,14 +666,14 @@ void SnEditor::fitLayout()
 
 SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load(), proc.uiScaleCompact.load(), proc.uiLayout.load(), proc.uiPalette.load()); }
 
-/* the "?": right beside the PHONE button (in 4:3 left of it: the cheek is close on the right) */
+/* the "?": right beside the PHONE button (in 4:3 above it) */
 void SnEditor::placeHelp()
 {
     const float W = shell.panel.width(), H = shell.panel.height();
     if (!shell.panel.isCompact())
         help.placeBesidePhone({2776.0f, 240.0f, 44.0f, 44.0f}, W, H);
     else
-        help.place((1820.0f - 22.0f - 12.0f - 20.0f) / W, 980.0f / H, 40.0f / W);
+        help.place(1820.0f / W, 934.0f / H, 30.0f / W);   /* (4:3: just above it - the keys are close on the left, the frame on the right) */
 }
 
 void SnEditor::resized()
