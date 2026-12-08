@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.1
 - Tests: the patch-change check no longer reports a reverb tail at -75 dB as a hanging note. <!-- no-announce -->
 
 ## 0.5.0
