@@ -227,7 +227,7 @@ int main(int argc, char **argv)
             double a = res[0], b = res[1];
             char what[160];
             snprintf(what, sizeof what, "patch %d -> %d while keys are held: %.5f rms 12 s after the keys (%.5f without the change)", k, k2, a, b);
-            if (a > b * 2.0 + 1e-4) printf("FAIL held %s\n", what);
+            if (a > b * 2.0 + 1e-3) printf("FAIL held %s\n", what);   /* (as the check: under -60 dB is a reverb's last breath, not a note left on) */
             CHECK(a <= b * 2.0 + 1e-3, "%s", what);
         }
     }
