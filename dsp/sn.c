@@ -44,6 +44,8 @@ typedef struct {
     float amp, damp_;                    /* VCA: gain at the chunk's start, its step */
     env_t e[SN_NENV];
     lfo_t l[SN_NLFO];
+    int ch;                              /* MPE: its channel; its own bend, pressure, slide (around 0) */
+    float mbend, mpress, mslide;
 } voice_t;
 
 struct sn {
@@ -59,6 +61,8 @@ struct sn {
     float hvel[128];
     int sustain, sustained[128];
     float bend, wheel, wheel_s, press, press_s, poly_press[128], bright;
+    int mpe, note_ch;                    /* MPE on; the channel of the note being started */
+    float ch_bend[17], ch_press[17], ch_slide[17];   /* MPE: each channel's last (slide: around 0) */
     double bpm, ppq; int playing;
     double free_ph[SN_NLFO];             /* FREESYNC: one LFO phase for all voices */
     /* the oscillators' shapes (from the menu) */
@@ -419,7 +423,7 @@ static float lfo_rate(const sn_t *s, const voice_t *v, int l)
     default: hz = 0.05f * powf(1024.0f, sp); break;
     }
     float m = bp(s, P_LFO(l, LP_ENV3SPD)) * v->e[2].lvl * v->e[2].depth + bp(s, P_LFO(l, LP_MWSPD)) * s->wheel_s
-            + bp(s, P_LFO(l, LP_ATSPD)) * fmaxf(s->press_s, v->pressure);
+            + bp(s, P_LFO(l, LP_ATSPD)) * fmaxf(s->mpe && v->ch >= 2 ? v->mpress : s->press_s, v->pressure);
     if (m != 0.0f) hz *= exp2f(4.0f * m);
     return hz;
 }
@@ -482,7 +486,7 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
     src[SRC_ENV2] = v->e[1].lvl * v->e[1].depth;
     src[SRC_ENV3] = v->e[2].lvl * v->e[2].depth;
     src[SRC_WHEEL] = s->wheel_s;
-    float press = fmaxf(s->press_s, v->pressure);
+    float press = fmaxf(s->mpe && v->ch >= 2 ? v->mpress : s->press_s, v->pressure);   /* (MPE: the note's own) */
 
     /* the glide */
     float glide_target = v->target;
@@ -513,7 +517,8 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         }
         float kt = u(s, P_OSC(o, OP_PITCH));
         float semi = (float)(ch(s, P_OSC(o, OP_SEMI)) - 36) + bp(s, P_OSC(o, OP_CENTS)) * 0.984f;
-        float pitch = 60.0f + (base - 60.0f) * kt + semi + s->bend * (float)(ch(s, P_OSC(o, OP_BEND)) - 12) + os->drift * drift + vc[o & 1].cents * 0.01f;
+        float pitch = 60.0f + (base - 60.0f) * kt + semi + s->bend * (float)(ch(s, P_OSC(o, OP_BEND)) - 12) + os->drift * drift + vc[o & 1].cents * 0.01f
+                    + (s->mpe && v->ch >= 2 ? v->mbend * 48.0f : 0.0f);   /* (MPE: the note's own bend) */
         float pm = 0.0f;
         for (int k = 0; k < 2; k++) { float d = MD(DST_PITCH, k); pm += d * fabsf(d) * 24.0f * src[k]; }
         for (int k = 2; k < 4; k++) { float d = MD(DST_PITCH, k); pm += d * fabsf(d) * 48.0f * src[k]; }
@@ -594,7 +599,7 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         rm += bp(s, P_FILT(FP_RES_AT_LFO2)) * press * src[SRC_LFO2];
         oct += bp(s, P_FILT(FP_FQ_AT)) * 5.0f * press;
         rm += bp(s, P_FILT(FP_RES_AT)) * press;
-        oct += (s->bright - 0.5f) * 8.0f + vc[0].cutoff;
+        oct += (s->mpe && v->ch >= 2 ? v->mslide : s->bright - 0.5f) * 8.0f + vc[0].cutoff;   /* (MPE: the note's own slide) */
         float fc = 16.0f * exp2f(oct);
         fc = clampf(fc, 10.0f, 0.46f * s->sr2);
         float res = clampf(u(s, P_FILT(FP_RES)) + vc[0].reso, 0.0f, 1.0f);
@@ -798,6 +803,13 @@ static void voice_start(sn_t *s, voice_t *v, int note, float vel, int uni, int n
 {
     int was_on = v->on;
     v->on = 1; v->gate = 1; v->held = 0; v->note = note; v->vel = vel; v->age = ++s->age;
+    {   /* MPE: a note on its own channel starts with that channel's bend, pressure and slide */
+        const int c_ = s->note_ch, own_ = s->mpe && c_ >= 2 && c_ <= 16;
+        v->ch = c_;
+        v->mbend = own_ ? s->ch_bend[c_] : 0.0f;
+        v->mpress = own_ ? s->ch_press[c_] : 0.0f;
+        v->mslide = own_ ? s->ch_slide[c_] : 0.0f;
+    }
     v->uni = uni; v->nuni = nuni;
     v->pressure = s->poly_press[note & 127];
     float spread = u(s, P_UNI_DETUNE);
@@ -1178,4 +1190,31 @@ void sn_note_off(sn_t *s, int note)
     if (s->kcount[k_] > 1 && s->keyclock - s->kagain[k_] < 1024u) { s->kcount[k_]--; return; }
     s->kcount[k_] = 0;
     sn_note_off_k(s, note);
+}
+
+/* ------------------------------------------------------------------------------------ MPE --- */
+void sn_mpe(sn_t *u, int on) { u->mpe = on ? 1 : 0; }
+void sn_note_on_ch(sn_t *u, int note, float vel, int ch)
+{
+    u->note_ch = ch >= 0 && ch <= 16 ? ch : 0;
+    sn_note_on(u, note, vel);
+    u->note_ch = 0;                      /* (what the arp starts later is nobody's channel) */
+}
+void sn_bend_ch(sn_t *u, float x, int ch)
+{
+    if (!u->mpe || ch < 2 || ch > 16) { sn_bend(u, x); return; }
+    u->ch_bend[ch] = x < -1 ? -1 : x > 1 ? 1 : x;
+    for (int k = 0; k < SN_MAXVOICE; k++) if (u->vo[k].ch == ch) u->vo[k].mbend = u->ch_bend[ch];
+}
+void sn_pressure_ch(sn_t *u, float x, int ch)
+{
+    if (!u->mpe || ch < 2 || ch > 16) { sn_pressure(u, x); return; }
+    u->ch_press[ch] = x < 0 ? 0 : x > 1 ? 1 : x;
+    for (int k = 0; k < SN_MAXVOICE; k++) if (u->vo[k].ch == ch) u->vo[k].mpress = u->ch_press[ch];
+}
+void sn_slide(sn_t *u, int ch, float x)
+{
+    if (!u->mpe || ch < 2 || ch > 16) return;
+    u->ch_slide[ch] = (x < 0 ? 0 : x > 1 ? 1 : x) - 0.5f;
+    for (int k = 0; k < SN_MAXVOICE; k++) if (u->vo[k].ch == ch) u->vo[k].mslide = u->ch_slide[ch];
 }

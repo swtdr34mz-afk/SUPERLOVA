@@ -171,6 +171,15 @@ int sn_poly_limit(const sn_t *u);                  /* voices were stolen lately 
 int sn_arp_step(const sn_t *u);                    /* the arpeggiator's step (-1: off) */
 float sn_lfo_now(const sn_t *u, int l);            /* the newest voice's LFO, -1..1 */
 
+
+/* MPE: with it on, channels 2..16 are the notes' own - a note's bend (48 semitones), pressure and slide (CC 74) come
+   on its channel; channel 1 stays for everything */
+void sn_mpe(sn_t *u, int on);
+void sn_note_on_ch(sn_t *u, int note, float vel, int ch);   /* ch: 1..16 (0: none) */
+void sn_bend_ch(sn_t *u, float v, int ch);
+void sn_pressure_ch(sn_t *u, float v, int ch);
+void sn_slide(sn_t *u, int ch, float v);
+
 #ifdef __cplusplus
 }
 #endif

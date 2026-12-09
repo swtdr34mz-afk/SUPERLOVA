@@ -177,15 +177,18 @@ void SnProcessor::uiBend(float v)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void SnProcessor::handleMidi(const juce::MidiMessage &m)
 {
-    if (m.isNoteOn()) { sn_note_on(engine, m.getNoteNumber(), m.getFloatVelocity()); keyDown[m.getNoteNumber() & 127].store(true); midiActivity.store(1); }
+    const int ch = m.getChannel();
+    sn_mpe(engine, mpeOn.load() ? 1 : 0);
+    if (m.isNoteOn()) { sn_note_on_ch(engine, m.getNoteNumber(), m.getFloatVelocity(), ch); keyDown[m.getNoteNumber() & 127].store(true); midiActivity.store(1); }
     else if (m.isNoteOff()) { sn_note_off(engine, m.getNoteNumber()); keyDown[m.getNoteNumber() & 127].store(false); }
-    else if (m.isPitchWheel()) { float b = (float)(m.getPitchWheelValue() - 8192) / 8192.0f; sn_bend(engine, b); bendShown.store(b); }
-    else if (m.isChannelPressure()) { float p = (float)m.getChannelPressureValue() / 127.0f; sn_pressure(engine, p); pressShown.store(p); }
+    else if (m.isPitchWheel()) { float b = (float)(m.getPitchWheelValue() - 8192) / 8192.0f; sn_bend_ch(engine, b, ch); bendShown.store(b); }
+    else if (m.isChannelPressure()) { float p = (float)m.getChannelPressureValue() / 127.0f; sn_pressure_ch(engine, p, ch); pressShown.store(p); }
     else if (m.isAftertouch()) sn_poly_pressure(engine, m.getNoteNumber(), (float)m.getAfterTouchValue() / 127.0f);
     else if (m.isController()) {
         int cc = m.getControllerNumber(), v = m.getControllerValue();
         if (cc == 1) { sn_modwheel(engine, (float)v / 127.0f); wheelShown.store((float)v / 127.0f); }
         else if (cc == 64) sn_sustain(engine, v >= 64);
+        else if (cc == 74 && mpeOn.load() && ch >= 2) sn_slide(engine, ch, (float)v / 127.0f);   /* (MPE slide: that note's) */
         else if (cc == 74) sn_brightness(engine, (float)v / 127.0f);   /* (around the cutoff knob: never holds it) */
         else if (cc == 120 || cc == 123) { sn_all_off(engine); for (auto &k : keyDown) k.store(false); }
     } else if (m.isAllNotesOff()) sn_all_off(engine);
@@ -372,6 +375,7 @@ void SnProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("hostProgram", hostProgram);
     xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("mpe", mpeOn.load());
     xml->setAttribute("uiScaleCompact", (double)uiScaleCompact.load());
     xml->setAttribute("uiLayout", uiLayout.load());
     xml->setAttribute("uiPalette", uiPalette.load());
@@ -383,6 +387,7 @@ void SnProcessor::setStateInformation(const void *data, int size)
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 1));
+    mpeOn.store(xml->getBoolAttribute("mpe", false));
     hostProgram = juce::jlimit(0, SN_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < SN_NPRESETS ? program : 0));
     if (program < SN_NPRESETS) hostProgram = program;
     /* a user patch: found by its name (the folder may have changed since) */
