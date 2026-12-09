@@ -46,6 +46,7 @@ void PFader::paint(juce::Graphics &g)
     juce::Rectangle<float> cr(t.getCentreX() - sn_art::CAP_CX + jx, y - sn_art::CAP_CY, sn_art::CAP_W, sn_art::CAP_H);
     juce::Graphics::ScopedSaveState ss(g);
     if (tilt != 0.0f) g.addTransform(juce::AffineTransform::rotation(tilt, cr.getCentreX(), cr.getCentreY()));
+    g.setOpacity(1.0f);   /* (an image takes the last colour's alpha: the part must not be see-through) */
     g.drawImage(img, cr, juce::RectanglePlacement::stretchToFit);
     if (hs % 4u == 1u) {
         /* a thumb's polish on the grip */
