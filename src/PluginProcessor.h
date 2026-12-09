@@ -68,6 +68,7 @@ public:
 
     std::atomic<int> panicRequest{0};
     std::atomic<int> solo{-1};
+    std::atomic<bool> mpeOn{false};            /* MPE: each note its own bend, pressure and slide (saved with the project) */
     std::atomic<float> uiScale{0.5f}, uiScaleCompact{0.6f};   /* the window's size (the rack's, 4:3's), saved with the project */
     std::atomic<int> uiLayout{1};              /* 0: the rack, 1: 4:3 */
     std::atomic<int> uiPalette{0};             /* the fader palette folded out */
