@@ -7,6 +7,7 @@
 typedef struct { const char *id; float v; } kv_t;
 
 static const kv_t P0[] = {
+    { "drift", 0.000000f },
     { "level", 0.795276f },
     { 0, 0 } };
 static const kv_t P1[] = {
