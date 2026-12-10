@@ -647,6 +647,21 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
         if (auto *k = dynamic_cast<sn_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
         return f;
     });
+    if (welcome::pending("SUPERLOVA")) {
+        welcome::Card::Info wi;
+        wi.plugin = "SUPERLOVA";
+        wi.title = "SUPERLOVA";
+        wi.glow = juce::Colour(0xff2fe3ff);
+        for (int i = 1; i < SN_NPRESETS && i <= 3; i++)
+            { juce::String n(SN_PRESETS[i].name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<SnEditor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 /* the window's shape for the layout (the rack, or 4:3), at the scale kept for it */
@@ -681,6 +696,8 @@ void SnEditor::placeHelp()
 
 void SnEditor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     placeHelp();
     float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));
