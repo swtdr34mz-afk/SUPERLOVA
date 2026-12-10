@@ -18,6 +18,7 @@
 #include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
+#include "SwtdWelcome.h"
 #include <thread>
 #include <atomic>
 #include <functional>
@@ -355,5 +356,6 @@ private:
     swtd::Tips tips { this, "superlova", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "superlova" };
+    std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SnEditor)
 };

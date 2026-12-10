@@ -2028,7 +2028,7 @@ static const kv_t P39[] = {
     { "level", 0.992126f },
     { 0, 0 } };
 
-const sn_preset_t SN_PRESETS[] = {
+const sn_preset_t SN_LEGACY[] = {
     { "Init Prog", "INIT" },
     { "Lavalampe Pad", "PADS" },
     { "Lime Strings", "PADS" },
@@ -2070,19 +2070,35 @@ const sn_preset_t SN_PRESETS[] = {
     { "Rotor Sweep", "FX" },
     { "Space Wind", "FX" },
 };
-const int SN_NPRESETS = 40;
+const int SN_NLEGACY = 40;
 static const kv_t *const PV[] = { P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31, P32, P33, P34, P35, P36, P37, P38, P39 };
 
-void sn_preset_values(int i, float *v)
+void sn_legacy_values(int i, float *v)
 {
     static int idx[40][128];
     static int ready = 0;
     if (!ready) {
-        for (int p = 0; p < SN_NPRESETS; p++)
+        for (int p = 0; p < SN_NLEGACY; p++)
             for (int k = 0; PV[p][k].id && k < 128; k++) idx[p][k] = sn_param_find(PV[p][k].id);
         ready = 1;
     }
     for (int k = 0; k < SN_NPARAM; k++) v[k] = sn_param_info(k)->def;
-    if (i < 0 || i >= SN_NPRESETS) return;
+    if (i < 0 || i >= SN_NLEGACY) return;
     for (int k = 0; PV[i][k].id && k < 128; k++) if (idx[i][k] >= 0) v[idx[i][k]] = PV[i][k].v;
+}
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (Lavalampe Pad pad, Brass Section poly, Nova Bass bass) -
+ * the rest is the player's to make. LEGACY (SN_LEGACY): the old bank, kept as their own programs for players who had it
+ * (written once to a Legacy folder), for the MPC and the tests. */
+const sn_preset_t SN_PRESETS[] = {
+    { "Init Patch", "INIT" },
+    { "Lavalampe Pad", "SIGNATURE" },
+    { "Brass Section", "SIGNATURE" },
+    { "Nova Bass", "SIGNATURE" },
+};
+const int SN_NPRESETS = 4;
+static const int SN_PICK[4] = {0, 1, 25, 14};
+void sn_preset_values(int i, float *v)
+{
+    sn_legacy_values(SN_PICK[i < 0 || i >= 4 ? 0 : i], v);
 }

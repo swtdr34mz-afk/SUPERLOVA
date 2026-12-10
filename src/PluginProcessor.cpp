@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "SwtdWelcome.h"
 #include <cmath>
 
 /* ------------------------------------------------------------------------------- parameters --- */
@@ -19,7 +20,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SnProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     std::vector<float> def((size_t)SN_NPARAM);
-    sn_preset_values(1, def.data());          /* (a new instance opens with the first program after INIT) */
+    sn_preset_values(0, def.data());          /* (a new instance opens with the INIT PATCH) */
     for (int i = 0; i < SN_NPARAM; i++) {
         const sn_param_t *d = sn_param_info(i);
         juce::ParameterID id{ d->id, 1 };
@@ -51,11 +52,12 @@ SnProcessor::SnProcessor()
     for (auto &l : lfoShown) l.store(0);
     for (auto &k : keyDown) k.store(false);
     engine = sn_new(44100.0f);
-    program = 1;
+    program = 0;
     uiScale.store(lastScale(false));
     uiScaleCompact.store(lastScale(true));
     uiLayout.store(lastLayout());
     uiPalette.store(lastPalette());
+    keepLegacyBank();
     loadUserPresets();
     snapshotStored();
     setupRemote();
@@ -323,11 +325,37 @@ juce::File SnProcessor::presetFolder()
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPERLOVA").getChildFile("Programs");
 }
 
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had the plugin before keeps the old bank,
+ * written once as their own into the Legacy folder (new players start without it). Their own are never touched. */
+void SnProcessor::keepLegacyBank()
+{
+    bool usedBefore = settingsFile().existsAsFile() || presetFolder().getParentDirectory().isDirectory();
+    if (!welcome::firstRun("SUPERLOVA", usedBefore))
+        return;
+    auto folder = presetFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    std::vector<float> v((size_t)SN_NPARAM);
+    for (int k = 0; k < SN_NLEGACY; k++) {
+        sn_legacy_values(k, v.data());
+        juce::XmlElement xml("SUPERLOVAPROGRAM");
+        xml.setAttribute("name", juce::String(SN_LEGACY[k].name));
+        xml.setAttribute("version", 1);
+        for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(sn_param_info(i)->id, (double)v[(size_t)i]);
+        auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(SN_LEGACY[k].name) + ".slova");
+        if (!f.existsAsFile())
+            xml.writeTo(f);
+    }
+}
+
 void SnProcessor::loadUserPresets()
 {
     userPresets.clear();
     auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.slova");
     files.sort();
+    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.slova");
+    old.sort();
+    files.addArray(old);   /* (the old bank after the player's own) */
     std::vector<float> def((size_t)SN_NPARAM);
     sn_preset_values(0, def.data());
     for (auto &f : files)
