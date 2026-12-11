@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.6.3
 - The power switch works now: off, the synth goes silent with a short fade, the panel goes dark and it stops using CPU; saved with the project <!-- no-announce -->
 
 ## 0.6.2
