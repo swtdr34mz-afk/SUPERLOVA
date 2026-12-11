@@ -39,6 +39,14 @@ struct Fonts {
 void releasePanelImages();
 struct UiResources { UiResources() = default; ~UiResources(); };
 
+/* the menus (the program browser, the palette's choices): TREEGONE's dark browser - a large, heavy print in high
+ * contrast, the row under the mouse in the panel's lime (users found the plain menu's letters hard to read) */
+struct MenuLook : juce::LookAndFeel_V4 {
+    MenuLook();
+    juce::Font getPopupMenuFont() override;
+    void drawPopupMenuBackground(juce::Graphics &, int w, int h) override;
+};
+
 class Shell;
 
 /* the menus, the display's pages */
@@ -285,6 +293,7 @@ public:
     explicit Shell(SnProcessor &p);
     ~Shell() override;
     SnProcessor &proc;
+    MenuLook menuLook;
     int layoutW() const { return (int)panel.width(); }
     int layoutH() const { return (int)panel.height(); }   /* (the palette takes the panel's place, at its size) */
     void setLayout(bool compact);
