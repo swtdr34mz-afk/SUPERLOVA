@@ -638,6 +638,7 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     setResizable(true, true);
     shell.onLayout = [this] { fitLayout(); };
     fitLayout();
+    help.withManual(kManual, juce::String::fromUTF8("SUPERLOVA"));
     addAndMakeVisible(help);
     help.withZoom();
     help.onChange = [this] { shell.refreshZoom(); };
