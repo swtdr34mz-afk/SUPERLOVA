@@ -159,6 +159,7 @@ public:
     explicit PanelView(Shell &s);
     ~PanelView() override;
     void paint(juce::Graphics &) override;
+    void paintOverChildren(juce::Graphics &) override;   /* (POWER off: the panel dark) */
     void renderFaceNow(float scale);
     void setLayout(bool compact);
     bool isCompact() const { return compact; }
