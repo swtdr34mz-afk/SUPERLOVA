@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include <cmath>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String snValueText(int i, float v)
@@ -100,7 +101,7 @@ void SnProcessor::setupRemote()
 
 static juce::File settingsFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPERLOVA").getChildFile("settings.xml");
+    return swtd::folder::of("SUPERLOVA").getChildFile("settings.xml");
 }
 float SnProcessor::lastScale(bool compact)
 {
@@ -342,7 +343,7 @@ const juce::String SnProcessor::getProgramName(int index)
 
 juce::File SnProcessor::presetFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPERLOVA").getChildFile("Programs");
+    return swtd::folder::of("SUPERLOVA").getChildFile("Programs");
 }
 
 /* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had the plugin before keeps the old bank,
