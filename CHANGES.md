@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.6.2
 - Program browser: one clear list (factory programs, then your own), in a larger, high-contrast print that is easy to read
 
 ## 0.6.1
