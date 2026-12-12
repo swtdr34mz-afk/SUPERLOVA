@@ -63,6 +63,24 @@ juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(lab
 juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(title).withHeight(h)).withExtraKerningFactor(0.0f); }
 juce::Font Fonts::text(float h) const { return juce::Font(juce::FontOptions(ui).withHeight(h)).withExtraKerningFactor(0.03f); }
 
+/* ------------------------------------------------------------------------------------- menus --- */
+MenuLook::MenuLook()
+{
+    using juce::Colour;
+    setColour(juce::PopupMenu::backgroundColourId, Colour(0xff1d1e21));
+    setColour(juce::PopupMenu::textColourId, Colour(0xffeceee2));
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, Colour(0xffc3e236));
+    setColour(juce::PopupMenu::highlightedTextColourId, Colour(0xff151b07));
+    setColour(juce::PopupMenu::headerTextColourId, Colour(0xff9ea67c));
+}
+juce::Font MenuLook::getPopupMenuFont() { return juce::Font(juce::FontOptions(Fonts::get().label).withHeight(17.0f)); }
+void MenuLook::drawPopupMenuBackground(juce::Graphics &g, int w, int h)
+{
+    g.fillAll(findColour(juce::PopupMenu::backgroundColourId));
+    g.setColour(juce::Colour(0xff4a4d40));
+    g.drawRect(0, 0, w, h, 1);
+}
+
 /* ---------------------------------------------------------------------------------- control --- */
 Control::Control(Shell &s, std::function<int()> t, juce::String l) : label(std::move(l)), target(std::move(t)), shell(s) {}
 
@@ -453,27 +471,23 @@ juce::String Shell::programNumber(int prog) const
 
 void Shell::choosePatch(juce::Component *near)
 {
+    /* one list, as on TREEGONE: the factory's programs, then the player's own (by category), then MPE */
     juce::PopupMenu m;
-    juce::StringArray cats;
-    for (int i = 0; i < SN_NPRESETS; i++) cats.addIfNotAlreadyThere(SN_PRESETS[i].category);
+    m.setLookAndFeel(&menuLook);
     int cur = proc.currentPatch();
-    for (auto &c : cats) {
-        juce::PopupMenu sub;
-        for (int i = 0; i < SN_NPRESETS; i++)
-            if (c == SN_PRESETS[i].category) sub.addItem(i + 1, programNumber(i) + "  " + SN_PRESETS[i].name, true, i == cur);
-        m.addSubMenu(c, sub);
-    }
-    if (!proc.userPresets.empty()) {
-        juce::PopupMenu sub;
-        swtd::presets::addGrouped(sub, proc.userCategories, cur - SN_NPRESETS, [&](juce::PopupMenu &t, int i) {
-            t.addItem(SN_NPRESETS + i + 1, programNumber(SN_NPRESETS + i) + "  " + proc.userPresets[(size_t)i].name, true, SN_NPRESETS + i == cur);
-        });
-        m.addSubMenu("USER", sub);
-    }
+    m.addSectionHeader("SUPERLOVA");
+    for (int i = 0; i < SN_NPRESETS; i++)
+        m.addItem(i + 1, programNumber(i) + "   " + SN_PRESETS[i].name, true, i == cur);
+    m.addSectionHeader("YOUR PROGRAMS");
+    swtd::presets::addGrouped(m, proc.userCategories, cur - SN_NPRESETS, [&](juce::PopupMenu &t, int i) {
+        t.addItem(SN_NPRESETS + i + 1, programNumber(SN_NPRESETS + i) + "   " + proc.userPresets[(size_t)i].name, true, SN_NPRESETS + i == cur);
+    });
+    if (proc.userPresets.empty())
+        m.addItem(-1, "(WRITE keeps the sound as a program of your own)", false, false);
     m.addSeparator();
     m.addItem(900000, "MPE (each note its own bend, pressure, slide)", true, proc.mpeOn.load());
     juce::Component::SafePointer<Shell> self(this);
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near), [self](int r) {
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near).withMinimumWidth(280), [self](int r) {
         if (self == nullptr || r <= 0) return;
         if (r == 900000) { self->proc.mpeOn = !self->proc.mpeOn.load(); return; }
         self->proc.loadPatch(r - 1);
@@ -638,6 +652,7 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     setResizable(true, true);
     shell.onLayout = [this] { fitLayout(); };
     fitLayout();
+    help.withManual(kManual, juce::String::fromUTF8("SUPERLOVA"));
     addAndMakeVisible(help);
     help.withZoom();
     help.onChange = [this] { shell.refreshZoom(); };
