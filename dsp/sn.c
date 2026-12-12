@@ -22,7 +22,8 @@ typedef struct {
     float b2, b1, b0;                    /* the samples owed: two back, the one now, the next (the BLEPs reach over them) */
     float s1, s2;                        /* HARDNESS (a 2-pole low-pass that follows the pitch) */
     float out;                           /* the last output (for the ring modulators, FM) */
-    float drift, drift_v;                /* VCO drift: a slow random walk, cents */
+    float drift, drift_v;                /* VCO drift: where it is, where it is going (-1..1) */
+    uint32_t dseed;                      /* (its own dice: drift takes nothing from the other random things) */
     double inc; float dinc;              /* the phase's step, its glide over the chunk */
 } osc_t;
 
@@ -509,11 +510,17 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         osc_t *os = &v->o[o];
         const float *md = &s->v[P_OSC(o, OP_MOD)];
 #define MD(d, sidx) sn_bip(md[(d) * NSRC + (sidx)])
-        /* VCO drift */
+        /* VCO drift: slow, like a warm oscillator - a new random place about every 1.5 s, glided to over about a second
+           (per second, not per block: the same at any buffer size) */
         if (drift > 0.0f) {
-            os->drift_v += (frand(&s->rnd) - 0.5f) * 0.02f - os->drift_v * 0.002f;
-            os->drift += os->drift_v * 0.05f - os->drift * 0.0008f;
-            os->drift = clampf(os->drift, -1.0f, 1.0f);
+            const float dt = (float)n2 / (2.0f * (float)s->sr);
+            if (os->dseed == 0) os->dseed = 0x9E3779B9u * (uint32_t)(o + 1) + 0x85EBCA6Bu * (uint32_t)(v - s->vo + 1);   /* (the same every run) */
+            os->dseed = os->dseed * 1664525u + 1013904223u;
+            if ((float)(os->dseed >> 8) * (1.0f / 16777216.0f) < dt * 0.7f) {
+                os->dseed = os->dseed * 1664525u + 1013904223u;
+                os->drift_v = (float)(os->dseed >> 8) * (2.0f / 16777216.0f) - 1.0f;
+            }
+            os->drift += (os->drift_v - os->drift) * (1.0f - expf(-dt / 1.1f));
         }
         float kt = u(s, P_OSC(o, OP_PITCH));
         float semi = (float)(ch(s, P_OSC(o, OP_SEMI)) - 36) + bp(s, P_OSC(o, OP_CENTS)) * 0.984f;
