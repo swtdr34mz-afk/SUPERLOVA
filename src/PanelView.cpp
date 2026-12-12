@@ -140,6 +140,20 @@ void PanelView::build()
 
     /* ---------------------------------------------------------------- left: the name, volume, phones, inputs */
     section({ EAR, 18, 220, 492 }, {}, 0, 0, C_INK);
+    {   /* the POWER switch (drawn on the face; this is where it is pressed) */
+        struct PowerSwitch : juce::Component {
+            std::function<void()> onPress;
+            void mouseDown(const juce::MouseEvent &) override { if (onPress) onPress(); }
+        };
+        auto *pw = new PowerSwitch();
+        owned.emplace_back(pw); addAndMakeVisible(pw);
+        pw->setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        pw->setTitle("power on/off");
+        pw->onPress = [this] { shell.proc.powerOn.store(!shell.proc.powerOn.load()); repaint(); };
+        auto keep = off; off = {};
+        place(pw, { (int)EAR + 84, 112, 52, 52 });
+        off = keep;
+    }
     text(EAR + 110, 78, "swtdr34mz", 38.0f, C_INK, 1, true, -0.01f);
     knob([] { return P_VOLUME; }, "master volume", EAR + 110, 285, KD, C_INK);
     section({ EAR, 510, 220, 300 }, "inputs", EAR + 18, 550, C_TEAL, 26.0f, true);
@@ -675,6 +689,17 @@ void PanelView::paint(juce::Graphics &g)
         auto coat = makeCoat(compact, juce::jmin(zd, 3.5f), nullptr, part);
         paintFace(zg, coat, part);
     });
+}
+
+void PanelView::paintOverChildren(juce::Graphics &g)
+{
+    if (shell.proc.powerOn.load()) return;
+    /* POWER off: every light out, the panel in the dark - only the switch itself to be found */
+    g.saveState();
+    g.excludeClipRegion(juce::Rectangle<int>((int)EAR + 84, 112, 52, 52));
+    g.setColour(juce::Colour(0xc0000000));
+    g.fillRect(getLocalBounds());
+    g.restoreState();
 }
 
 void PanelView::tick()

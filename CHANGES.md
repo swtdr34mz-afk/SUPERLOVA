@@ -10,6 +10,32 @@ Discord post follow.
 - VCO drift is slow and smooth now (a few cents over seconds, like a warm oscillator) instead of a fast pitch wobble
 - Init Prog starts with drift at 0: a clean, stable oscillator
 
+## 0.6.6
+- Your own files (presets, settings) now live together in one main folder, Documents/swtdr34mz/<plugin>, instead of a folder per plugin directly in Documents. An existing folder moves in by itself on the first start. <!-- no-announce -->
+
+## 0.6.5
+- Your own presets come back: sounds saved in another place (an older name of the plugin's folder, or Documents/AppData when one of them was blocked on a start) are gathered once into your presets, folders included; nothing is overwritten or deleted <!-- no-announce -->
+
+## 0.6.4
+- New: the manual is now inside the plugin. "?" → Manual opens it right on the panel, no internet needed (Esc or X closes it). The online manual with pictures is still one click away. <!-- no-announce -->
+
+## 0.6.3
+- The power switch works now: off, the synth goes silent with a short fade, the panel goes dark and it stops using CPU; saved with the project <!-- no-announce -->
+
+## 0.6.2
+- Program browser: one clear list (factory programs, then your own), in a larger, high-contrast print that is easy to read
+
+## 0.6.1
+- Your own presets can live in folders now: every subfolder of your preset folder (Bass, Pluck, Pads ...) shows up as its own category in the preset menu <!-- no-announce -->
+
+## 0.6.0
+- A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - Lavalampe Pad (pad), Brass Section (poly) and Nova Bass (bass). SUPERLOVA is an instrument to learn, not a preset dispenser
+- Already had SUPERLOVA? Your own programs stay right where they are, and the old factory programs are kept for you in Programs/Legacy
+- New players get a short welcome card on the first start: start from INIT, learn from the SIGNATURE sounds, share your best sound on Discord - the Preset of the Month ships in the next update
+
+## 0.5.3
+- Fix: knobs and caps are fully solid - nothing shows through them anymore.
+
 ## 0.5.2
 - MPE: switch it on in the patch menu - each note its own pitch bend (48 semitones), pressure and slide (CC 74); saved with the project
 

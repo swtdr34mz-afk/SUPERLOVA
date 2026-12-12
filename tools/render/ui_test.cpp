@@ -85,8 +85,8 @@ int main()
         sh.stepPatch(1);
         check(proc.getCurrentProgram() == before2 + 1, "the next program");
         check((int)proc.value(P_VOICES) == 4, "a new program keeps the polyphony");
-        sh.keypad(0); sh.keypad(0); sh.keypad(5);
-        check(proc.getCurrentProgram() == 5, "the keypad: 0 0 5 is program A005");
+        sh.keypad(0); sh.keypad(0); sh.keypad(3);
+        check(proc.getCurrentProgram() == 3, "the keypad: 0 0 3 is program A003");
     }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;

@@ -1,8 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
 #include "PluginProcessor.h"
+#include "SwtdPresets.h"
 #include "PluginEditor.h"
+#include "SwtdWelcome.h"
 #include <cmath>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String snValueText(int i, float v)
@@ -19,7 +22,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SnProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     std::vector<float> def((size_t)SN_NPARAM);
-    sn_preset_values(1, def.data());          /* (a new instance opens with the first program after INIT) */
+    sn_preset_values(0, def.data());          /* (a new instance opens with the INIT PATCH) */
     for (int i = 0; i < SN_NPARAM; i++) {
         const sn_param_t *d = sn_param_info(i);
         juce::ParameterID id{ d->id, 1 };
@@ -51,11 +54,12 @@ SnProcessor::SnProcessor()
     for (auto &l : lfoShown) l.store(0);
     for (auto &k : keyDown) k.store(false);
     engine = sn_new(44100.0f);
-    program = 1;
+    program = 0;
     uiScale.store(lastScale(false));
     uiScaleCompact.store(lastScale(true));
     uiLayout.store(lastLayout());
     uiPalette.store(lastPalette());
+    keepLegacyBank();
     loadUserPresets();
     snapshotStored();
     setupRemote();
@@ -97,7 +101,7 @@ void SnProcessor::setupRemote()
 
 static juce::File settingsFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPERLOVA").getChildFile("settings.xml");
+    return swtd::folder::of("SUPERLOVA").getChildFile("settings.xml");
 }
 float SnProcessor::lastScale(bool compact)
 {
@@ -200,6 +204,15 @@ void SnProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     const juce::ScopedTryLock sl(stateLock);
     int n = buffer.getNumSamples();
     if (!sl.isLocked()) { buffer.clear(); return; }
+    /* POWER off: once the fade is done, silence - no notes, nothing computed */
+    const bool on = powerOn.load();
+    if (!on && powerGain <= 0.0f) {
+        if (!powerDark) { sn_all_off(engine); for (auto &k : keyDown) k.store(false); powerDark = true; }
+        { const juce::SpinLock::ScopedTryLockType ul(uiLock); if (ul.isLocked()) uiEvents.clear(); }
+        buffer.clear(); meter.store(0); voices.store(0);
+        return;
+    }
+    powerDark = false;
     sendParams(false);
     sn_solo(engine, solo.load());
     if (panicRequest.exchange(0)) { sn_all_off(engine); for (auto &k : keyDown) k.store(false); }
@@ -238,6 +251,16 @@ void SnProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     if (pos < n) sn_render(engine, l + pos, r + pos, n - pos);
     if (buffer.getNumChannels() == 1) for (int i = 0; i < n; i++) l[i] = 0.5f * (l[i] + r[i]);
     for (int c = 2; c < buffer.getNumChannels(); c++) buffer.clear(c, 0, n);
+    /* (POWER switched: a 20 ms fade, no click) */
+    if (!on || powerGain < 1.0f) {
+        const float step = 1.0f / (0.02f * (float)juce::jmax(8000.0, getSampleRate()));
+        float *rr = buffer.getNumChannels() > 1 ? r : nullptr;
+        for (int i = 0; i < n; i++) {
+            powerGain = on ? juce::jmin(1.0f, powerGain + step) : juce::jmax(0.0f, powerGain - step);
+            l[i] *= powerGain;
+            if (rr) rr[i] *= powerGain;
+        }
+    }
     meter.store(sn_level(engine));
     voices.store(sn_active(engine));
     overload.store(sn_overload(engine));
@@ -320,14 +343,38 @@ const juce::String SnProcessor::getProgramName(int index)
 
 juce::File SnProcessor::presetFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPERLOVA").getChildFile("Programs");
+    return swtd::folder::of("SUPERLOVA").getChildFile("Programs");
+}
+
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had the plugin before keeps the old bank,
+ * written once as their own into the Legacy folder (new players start without it). Their own are never touched. */
+void SnProcessor::keepLegacyBank()
+{
+    bool usedBefore = settingsFile().existsAsFile() || presetFolder().getParentDirectory().isDirectory();
+    if (!welcome::firstRun("SUPERLOVA", usedBefore))
+        return;
+    auto folder = presetFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    std::vector<float> v((size_t)SN_NPARAM);
+    for (int k = 0; k < SN_NLEGACY; k++) {
+        sn_legacy_values(k, v.data());
+        juce::XmlElement xml("SUPERLOVAPROGRAM");
+        xml.setAttribute("name", juce::String(SN_LEGACY[k].name));
+        xml.setAttribute("version", 1);
+        for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(sn_param_info(i)->id, (double)v[(size_t)i]);
+        auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(SN_LEGACY[k].name) + ".slova");
+        if (!f.existsAsFile())
+            xml.writeTo(f);
+    }
 }
 
 void SnProcessor::loadUserPresets()
 {
     userPresets.clear();
-    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.slova");
-    files.sort();
+    userCategories.clear();
+    /* every subfolder is a category (Bass, Pads ...); loose files first, the old bank (Legacy) last */
+    auto files = swtd::presets::files(presetFolder(), "*.slova");
     std::vector<float> def((size_t)SN_NPARAM);
     sn_preset_values(0, def.data());
     for (auto &f : files)
@@ -340,6 +387,7 @@ void SnProcessor::loadUserPresets()
             for (int i = 0; i < SN_NPARAM; i++)
                 u.v[(size_t)i] = juce::jlimit(0.0f, sn_param_max(i), (float)xml->getDoubleAttribute(sn_param_info(i)->id, def[(size_t)i]));
             userPresets.push_back(std::move(u));
+            userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
         }
 }
 
@@ -376,6 +424,7 @@ void SnProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("mpe", mpeOn.load());
+    xml->setAttribute("power", powerOn.load());
     xml->setAttribute("uiScaleCompact", (double)uiScaleCompact.load());
     xml->setAttribute("uiLayout", uiLayout.load());
     xml->setAttribute("uiPalette", uiPalette.load());
@@ -388,6 +437,7 @@ void SnProcessor::setStateInformation(const void *data, int size)
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 1));
     mpeOn.store(xml->getBoolAttribute("mpe", false));
+    powerOn.store(xml->getBoolAttribute("power", true));
     hostProgram = juce::jlimit(0, SN_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < SN_NPRESETS ? program : 0));
     if (program < SN_NPRESETS) hostProgram = program;
     /* a user patch: found by its name (the folder may have changed since) */

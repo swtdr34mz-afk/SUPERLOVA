@@ -49,8 +49,10 @@ public:
     /* the user's own programs: files in Documents/SUPERLOVA/Programs, after the factory ones */
     struct UserPreset { juce::String name; std::vector<float> v; };
     std::vector<UserPreset> userPresets;
+    std::vector<juce::String> userCategories;   /* the subfolder each one is in ("" = none) */
     static juce::File presetFolder();
     void loadUserPresets();
+    void keepLegacyBank();
     int savePreset(const juce::String &name);
     void programValues(int index, std::vector<float> &v);
     /* COMPARE: the program as it was stored, against the one being edited */
@@ -68,10 +70,13 @@ public:
 
     std::atomic<int> panicRequest{0};
     std::atomic<int> solo{-1};
+    std::atomic<bool> powerOn{true};           /* the panel's POWER switch: off, the synth is silent and computes nothing (saved with the project) */
     std::atomic<bool> mpeOn{false};            /* MPE: each note its own bend, pressure and slide (saved with the project) */
     std::atomic<float> uiScale{0.5f}, uiScaleCompact{0.6f};   /* the window's size (the rack's, 4:3's), saved with the project */
     std::atomic<int> uiLayout{1};              /* 0: the rack, 1: 4:3 */
     std::atomic<int> uiPalette{0};             /* the fader palette folded out */
+    float powerGain = 1.0f;                    /* (the fade when POWER is switched, no click) */
+    bool powerDark = false;
     static float lastScale(bool compact = false);
     static int lastLayout();
     static int lastPalette();

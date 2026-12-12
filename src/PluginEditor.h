@@ -16,8 +16,10 @@
  * (MIDI learn, automation). */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
+#include "SwtdWelcome.h"
 #include <thread>
 #include <atomic>
 #include <functional>
@@ -37,6 +39,14 @@ struct Fonts {
 
 void releasePanelImages();
 struct UiResources { UiResources() = default; ~UiResources(); };
+
+/* the menus (the program browser, the palette's choices): TREEGONE's dark browser - a large, heavy print in high
+ * contrast, the row under the mouse in the panel's lime (users found the plain menu's letters hard to read) */
+struct MenuLook : juce::LookAndFeel_V4 {
+    MenuLook();
+    juce::Font getPopupMenuFont() override;
+    void drawPopupMenuBackground(juce::Graphics &, int w, int h) override;
+};
 
 class Shell;
 
@@ -150,6 +160,7 @@ public:
     explicit PanelView(Shell &s);
     ~PanelView() override;
     void paint(juce::Graphics &) override;
+    void paintOverChildren(juce::Graphics &) override;   /* (POWER off: the panel dark) */
     void renderFaceNow(float scale);
     void setLayout(bool compact);
     bool isCompact() const { return compact; }
@@ -284,6 +295,7 @@ public:
     explicit Shell(SnProcessor &p);
     ~Shell() override;
     SnProcessor &proc;
+    MenuLook menuLook;
     int layoutW() const { return (int)panel.width(); }
     int layoutH() const { return (int)panel.height(); }   /* (the palette takes the panel's place, at its size) */
     void setLayout(bool compact);
@@ -355,5 +367,6 @@ private:
     swtd::Tips tips { this, "superlova", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "superlova" };
+    std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SnEditor)
 };
