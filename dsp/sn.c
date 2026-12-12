@@ -514,7 +514,7 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
            (per second, not per block: the same at any buffer size) */
         if (drift > 0.0f) {
             const float dt = (float)n2 / (2.0f * (float)s->sr);
-            if (os->dseed == 0) os->dseed = 0x9E3779B9u * (uint32_t)(o + 1) + (uint32_t)(uintptr_t)v;
+            if (os->dseed == 0) os->dseed = 0x9E3779B9u * (uint32_t)(o + 1) + 0x85EBCA6Bu * (uint32_t)(v - s->vo + 1);   /* (the same every run) */
             os->dseed = os->dseed * 1664525u + 1013904223u;
             if ((float)(os->dseed >> 8) * (1.0f / 16777216.0f) < dt * 0.7f) {
                 os->dseed = os->dseed * 1664525u + 1013904223u;

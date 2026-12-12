@@ -1429,7 +1429,7 @@ static const kv_t P26[] = {
     { "dly_ratio", 0.000000f },
     { "dly_width", 1.000000f },
     { "dly_damp", 0.157480f },
-    { "level", 0.929134f },
+    { "level", 0.913386f },   /* (116, was 118: the slower drift lines the ring up a little higher) */
     { 0, 0 } };
 static const kv_t P27[] = {
     { "o1_wave", 1.000000f },
