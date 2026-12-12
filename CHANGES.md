@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.6.7
 - VCO drift is slow and smooth now (a few cents over seconds, like a warm oscillator) instead of a fast pitch wobble
 - Init Prog starts with drift at 0: a clean, stable oscillator
 
