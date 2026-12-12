@@ -182,6 +182,19 @@ void SnProcessor::uiBend(float v)
 void SnProcessor::handleMidi(const juce::MidiMessage &m)
 {
     const int ch = m.getChannel();
+    /* MPE switches itself on: the controller's MPE message (RPN 6 on channel 1), or notes held on two member
+       channels (2..16) at once */
+    if (ch >= 1 && ch <= 16) {
+        if (m.isController()) {
+            const int c = m.getControllerNumber(), v = m.getControllerValue();
+            if (c == 101) mpeRpn[ch][0] = v;
+            else if (c == 100) mpeRpn[ch][1] = v;
+            else if (c == 6 && ch == 1 && mpeRpn[1][0] == 0 && mpeRpn[1][1] == 6) mpeOn = v > 0;
+        } else if (ch >= 2 && m.isNoteOn()) {
+            for (int c = 2; c <= 16; c++) if (c != ch && mpeHeld[c] > 0) mpeOn = true;
+            mpeHeld[ch]++;
+        } else if (ch >= 2 && m.isNoteOff() && mpeHeld[ch] > 0) mpeHeld[ch]--;
+    }
     sn_mpe(engine, mpeOn.load() ? 1 : 0);
     if (m.isNoteOn()) { sn_note_on_ch(engine, m.getNoteNumber(), m.getFloatVelocity(), ch); keyDown[m.getNoteNumber() & 127].store(true); midiActivity.store(1); }
     else if (m.isNoteOff()) { sn_note_off(engine, m.getNoteNumber()); keyDown[m.getNoteNumber() & 127].store(false); }
