@@ -181,6 +181,9 @@ void SnProcessor::uiBend(float v)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void SnProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, mpeOn && m.getChannel() >= 2))
+        return;
     const int ch = m.getChannel();
     /* MPE switches itself on: the controller's MPE message (RPN 6 on channel 1), or notes held on two member
        channels (2..16) at once */
@@ -431,6 +434,7 @@ int SnProcessor::savePreset(const juce::String &name)
 void SnProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
     xml->setAttribute("hostProgram", hostProgram);
@@ -462,7 +466,9 @@ void SnProcessor::setStateInformation(const void *data, int size)
     uiScaleCompact.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScaleCompact", (double)lastScale(true))));
     uiLayout.store(juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", lastLayout())));
     uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
-    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    auto mlState = juce::ValueTree::fromXml(*xml);
+    midiLearn.load(mlState, *this);
+    apvts.replaceState(mlState);
     comparing = false;
     std::vector<float> v;
     programValues(program, v);
