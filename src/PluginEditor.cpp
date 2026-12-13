@@ -3,6 +3,7 @@
 /* What the panel's parts do: the fonts, the controls (knobs, data knobs, buttons), the VFD and what it shows, the
  * menus' pages, the keypad, the programs (the list, stepping, WRITE, COMPARE), the window (its size kept), the zoom. */
 #include "PluginEditor.h"
+#include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "BinaryData.h"
 #include "Art.h"
@@ -457,10 +458,7 @@ juce::String Shell::context(int i) const
 void Shell::showHostMenu(int i)
 {
     if (i < 0) return;
-    if (auto *ed = findParentComponentOfClass<juce::AudioProcessorEditor>())
-        if (auto *host = ed->getHostContext())
-            if (auto m = host->getContextMenuForParameter(proc.param(i)))
-                m->showNativeMenu(ed->getMouseXYRelative());
+    swtd::MidiLearn::showMenuFor(*this, proc.param(i));   /* MIDI Learn / Forget MIDI, then the host's menu */
 }
 
 juce::String Shell::programNumber(int prog) const
