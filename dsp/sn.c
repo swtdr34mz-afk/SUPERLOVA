@@ -39,7 +39,7 @@ typedef struct {
     float n_lp, n_state;                 /* noise colour */
     float f_s[4];                        /* the ladder's states */
     float sv[2][2];                      /* the special filters' two SVFs */
-    float g, dg, k, dk, sg, dsg, sg2, dsg2, sk, comp, drive, bias;
+    float g, dg, k, dk, sg, dsg, sg2, dsg2, sk, comp, drive, bias, adu;   /* (adu: OVERDRIVE's last input, its ADAA step) */
     float mixg[6], dmixg[6];             /* osc 1-3, ring 1*3, 2*3, noise (their levels this chunk) */
     float pw[3], hard_g[3], hard_k, hard_comp[3], noise_c, ratio[3], fm_idx[3];
     float amp, damp_;                    /* VCA: gain at the chunk's start, its step */
@@ -89,6 +89,11 @@ static inline float u(const sn_t *s, int p) { return s->v[p]; }                 
 static inline float bp(const sn_t *s, int p) { return sn_bip(s->v[p]); }              /* -1..1 */
 static inline int ch(const sn_t *s, int p) { return (int)lrintf(s->v[p]); }
 static inline float frand(uint32_t *r) { *r ^= *r << 13; *r ^= *r >> 17; *r ^= *r << 5; return (float)(*r >> 8) / 16777216.0f; }
+static inline float logcosh_f(float x)   /* log(cosh x): the antiderivative of tanh (no overflow) */
+{
+    float a = fabsf(x);
+    return a + log1pf(expf(-2.0f * a)) - 0.69314718f;
+}
 static inline float fast_tanh(float x)
 {
     if (x > 4.0f) return 1.0f;
@@ -703,7 +708,13 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
         if (drive > 1.001f) {
             float xx = x * drive;
             if (curve > 0) xx = xx * (1.0f + curve * 0.5f * xx * xx / (1.0f + xx * xx));
-            x = (fast_tanh(xx + bias) - bias_t) / (1.0f + 0.12f * (drive - 1.0f)) * 1.6f;
+            /* tanh with its antiderivative (ADAA): far less aliasing when driven hard; the level rises evenly, it no
+               longer drops at the top */
+            float u = xx + bias, du = u - v->adu;
+            float t = fabsf(du) > 1e-3f ? (logcosh_f(u) - logcosh_f(v->adu)) / du : fast_tanh(0.5f * (u + v->adu));
+            v->adu = u;
+            float dm = drive - 1.0f;
+            x = (t - bias_t) / (1.0f + 0.3f * (dm < 4.0f ? dm : 4.0f)) * 1.6f;
         }
         float y;
         if (special) {
