@@ -146,6 +146,7 @@ void SnProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     sn_set_rate(engine, (float)sampleRate);
     for (int i = 0; i < SN_NPARAM; i++) sent[i] = -1.0f;
     sendParams(true);
+    std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
 }
 
 void SnProcessor::sendParams(bool all)
