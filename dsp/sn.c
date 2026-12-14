@@ -52,6 +52,8 @@ typedef struct {
 struct sn {
     float sr, sr2;
     float v[SN_NPARAM];
+    float tg[SN_NPARAM], s1[SN_NPARAM];   /* the knobs' targets and the first of two smoothing stages (v: the second) */
+    int sm_live;                         /* (rendering: knobs glide from now on) */
     voice_t vo[SN_MAXVOICE];
     swtd_vcm_card_t vcm[SN_MAXVOICE * 2];   /* VCM: two cards per voice (the oscillators take them in turn) */
     float vcm_at;
@@ -228,6 +230,7 @@ sn_t *sn_new(float sample_rate)
     swtd_vcm_make(s->vcm, SN_MAXVOICE, 2, swtd_vcm_seed("superlova"), 0.0f);   /* (VCM off: neutral cards) */
     s->arp_rnd = 0x1234abcdu;
     for (int i = 0; i < SN_NPARAM; i++) s->v[i] = sn_param_info(i)->def;
+    for (int i_ = 0; i_ < SN_NPARAM; i_++) s->tg[i_] = s->s1[i_] = s->v[i_];
     s->wheel = 0; s->bright = 0.5f;
     s->bpm = 120.0;
     hb_design(s);
@@ -272,13 +275,38 @@ void sn_set_rate(sn_t *s, float sr)
 
 static const int VOICES[] = { 8, 12, 16, 24, 32 };
 
+/* knobs glide (two stages of 12 ms): a host's automation in big blocks and a knob's steps make no stairs, no zipper;
+   choices and switches jump */
+static int sm_ok(int p)
+{
+    int k = sn_param_info(p)->kind;
+    return (k == PK_UNI || k == PK_BI) && !(p >= P_OSC(0, 0) && p < P_RING(0, 0) && ((p - P_OSC(0, 0)) % OP_COUNT == OP_FORMANT || (p - P_OSC(0, 0)) % OP_COUNT == OP_SKEW));
+}
+static void sm_set(sn_t *s, int p, float x)
+{
+    s->tg[p] = x;
+    if (!s->sm_live || !sm_ok(p)) s->v[p] = s->s1[p] = x;
+}
+static void sm_run(sn_t *s, int m)
+{
+    s->sm_live = 1;
+    const float k = 1.0f - expf(-(float)m / (0.012f * s->sr));
+    for (int p = 0; p < SN_NPARAM; p++) {
+        float t = s->tg[p];
+        if (s->v[p] == t && s->s1[p] == t) continue;
+        s->s1[p] += (t - s->s1[p]) * k;
+        s->v[p] += (s->s1[p] - s->v[p]) * k;
+        if (fabsf(s->v[p] - t) < 1e-6f && fabsf(s->s1[p] - t) < 1e-6f) s->v[p] = s->s1[p] = t;
+    }
+}
+
 void sn_param(sn_t *s, int p, float v)
 {
     if (p < 0 || p >= SN_NPARAM) return;
     if (v != v) return;
     float m = sn_param_max(p);
     v = v < 0 ? 0 : v > m ? m : v;
-    s->v[p] = v;
+    sm_set(s, p, v);
     if (p >= P_OSC(0, 0) && p < P_RING(0, 0)) {
         int op = (p - P_OSC(0, 0)) % OP_COUNT;
         if (op == OP_FORMANT || op == OP_SKEW) shapes(s);
@@ -295,7 +323,7 @@ void sn_param(sn_t *s, int p, float v)
     }
 }
 
-float sn_get(const sn_t *s, int p) { return p >= 0 && p < SN_NPARAM ? s->v[p] : 0.0f; }
+float sn_get(const sn_t *s, int p) { return p >= 0 && p < SN_NPARAM ? s->tg[p] : 0.0f; }
 
 void sn_transport(sn_t *s, double bpm, double ppq, int playing)
 {
@@ -1114,6 +1142,7 @@ void sn_render(sn_t *s, float *l, float *r, int n)
     const float isr = 1.0f / s->sr;
     while (pos < n) {
         int m = n - pos < CHUNK ? n - pos : CHUNK, m2 = m * 2;
+        sm_run(s, m);
         /* the controllers, smoothed */
         float sc = 1.0f - expf(-(float)m * isr / 0.012f);
         s->wheel_s += (s->wheel - s->wheel_s) * sc;
