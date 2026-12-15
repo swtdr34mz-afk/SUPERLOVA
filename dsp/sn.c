@@ -9,6 +9,9 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef RES_TOP_CUT
+#define RES_TOP_CUT 0.4f
+#endif
 
 #define TWO_PI 6.28318530718f
 #define CHUNK 8                          /* samples (at the host's rate) between the modulation's updates */
@@ -643,20 +646,24 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         float fc = 16.0f * exp2f(oct);
         fc = clampf(fc, 10.0f, 0.46f * s->sr2);
         float res = clampf(u(s, P_FILT(FP_RES)) + vc[0].reso, 0.0f, 1.0f);
+        /* the resonance gives out towards the very top, as an analogue filter's does: no piercing whistle with the
+         * cutoff and RESONANCE all the way up (from 10 kHz to 17.5 kHz; below as before) */
+        float rtop = clampf((log2f(fc) - 13.29f) * (1.0f / 0.81f), 0.0f, 1.0f);
+        rtop = 1.0f - RES_TOP_CUT * rtop * (2.0f - rtop);
         if (ch(s, P_FILT(FP_SPECIAL))) {
             float wd = u(s, P_FILT(FP_WIDTH)) * 127.0f + rm * 48.0f;
             wd = clampf(wd, 0.0f, 127.0f);
             float f1 = clampf(fc * exp2f(-wd / 24.0f), 10.0f, 0.46f * s->sr2), f2 = clampf(fc * exp2f(wd / 24.0f), 10.0f, 0.46f * s->sr2);
             float g1 = tanf(3.14159265f * f1 / s->sr2), g2 = tanf(3.14159265f * f2 / s->sr2);
             int t = ch(s, P_FILT(FP_SPTYPE));
-            float q = t <= SP_RES_HPF ? 2.0f + 38.0f * res * res : 0.6f + 12.0f * res * res;
+            float q = t <= SP_RES_HPF ? 2.0f + 38.0f * res * res * rtop : 0.6f + 12.0f * res * res * rtop;
             v->dsg = (g1 - v->sg) / (float)n2; v->dsg2 = (g2 - v->sg2) / (float)n2;
             v->sk = 1.0f / q;
         } else {
             res = clampf(res + rm, 0.0f, 1.0f);
             float g = tanf(3.14159265f * fc / s->sr2);
             v->dg = (g - v->g) / (float)n2;
-            float k = 4.25f * powf(res, 1.3f);
+            float k = 4.25f * powf(res, 1.3f) * rtop;
             v->dk = (k - v->k) / (float)n2;
             v->comp = powf(1.0f + k, 1.0f - u(s, P_FILT(FP_QNORM)) * 0.85f);
         }
