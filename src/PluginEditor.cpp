@@ -706,7 +706,7 @@ void SnEditor::placeHelp()
     if (!shell.panel.isCompact())
         help.placeBesidePhone({2776.0f, 240.0f, 44.0f, 44.0f}, W, H);
     else
-        help.place(1820.0f / W, 934.0f / H, 30.0f / W);   /* (4:3: just above it - the keys are close on the left, the frame on the right) */
+        help.place(1800.5f / W, 934.0f / H, 30.0f / W);   /* (4:3: just above it - the keys are close on the left, the frame on the right) */
 }
 
 void SnEditor::resized()
