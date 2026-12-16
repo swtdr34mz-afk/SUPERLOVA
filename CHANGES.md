@@ -1,15 +1,15 @@
 # Changes
 
 The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
-- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
-- New: the Mac app has its own icon. <!-- no-announce -->
-- Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
 Discord post follow.
 
 ## Unreleased
+- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
+- New: the Mac app has its own icon. <!-- no-announce -->
+- Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 
 ## 0.6.17
 - Filter: the resonance gives out towards the very top, as an analogue filter's does - no piercing whistle with CUTOFF and RESONANCE all the way up. Self-oscillation below 10 kHz plays as before. <!-- no-announce -->
