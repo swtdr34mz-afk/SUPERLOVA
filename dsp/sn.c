@@ -560,7 +560,7 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         }
         float kt = u(s, P_OSC(o, OP_PITCH));
         float semi = (float)(ch(s, P_OSC(o, OP_SEMI)) - 36) + bp(s, P_OSC(o, OP_CENTS)) * 0.984f;
-        float pitch = 60.0f + (base - 60.0f) * kt + semi + s->bend * (float)(ch(s, P_OSC(o, OP_BEND)) - 12) + os->drift * drift + vc[o & 1].cents * 0.01f
+        float pitch = 60.0f + (base - 60.0f) * kt + semi + s->bend * (float)(ch(s, P_OSC(o, OP_BEND)) - 12) + os->drift * drift + swtd_vcm_cents(&vc[o & 1], base) * 0.01f
                     + (s->mpe && v->ch >= 2 ? v->mbend * 48.0f : 0.0f);   /* (MPE: the note's own bend) */
         float pm = 0.0f;
         for (int k = 0; k < 2; k++) { float d = MD(DST_PITCH, k); pm += d * fabsf(d) * 24.0f * src[k]; }
