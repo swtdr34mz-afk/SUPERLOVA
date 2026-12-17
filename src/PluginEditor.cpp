@@ -455,6 +455,13 @@ juce::String Shell::context(int i) const
     return {};
 }
 
+void Shell::sayEditing(const juce::String &what)
+{
+    if (what.isNotEmpty()) { say("Editing", what); return; }
+    int t = modTarget();
+    say("Editing", t >= 0 ? context(t) : juce::String("Osc ") + juce::String(oscSel + 1) + " modulation");
+}
+
 void Shell::showHostMenu(int i)
 {
     if (i < 0) return;

@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Select buttons (modulation destination and source, filter modulation source, LFO 1/2): the display now shows what the knobs edit, so it is clear they select and don't switch anything on or off
 
 ## 0.7
 - Windows: no longer needs the Visual C++ runtime installed – fixes the plugin not showing up in some DAWs (e.g. Ableton Live on Windows 10). <!-- no-announce -->
