@@ -133,7 +133,7 @@ public:
     bool refresh();
     juce::String name;
     bool down = false;
-    float shown = -1;
+    float shown = -100;
     juce::uint32 seed;
 };
 

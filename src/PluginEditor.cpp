@@ -217,13 +217,16 @@ void Button::paint(juce::Graphics &g)
 {
     auto b = getLocalBounds().toFloat();
     float l = lit ? lit() : 0.0f;
-    shown = l;
+    /* (only a whole paint counts as shown: the buttons' areas overlap, so a neighbour's repaint paints a strip of
+       this one - taking that as shown left a cap or its LED lit after the choice had moved on) */
+    if (g.getClipBounds().contains(getLocalBounds())) shown = l;
     sn_art::rubberButton(g, b.getCentre(), 17.0f, l, down, seed);
 }
 bool Button::refresh()
 {
     float l = lit ? lit() : 0.0f;
     if (std::abs(l - shown) < 0.01f) return false;
+    shown = l;   /* (a whole repaint is on its way) */
     repaint();
     return true;
 }
