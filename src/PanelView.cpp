@@ -341,7 +341,7 @@ void PanelView::build()
         const char *src[5] = { "lfo 1", "lfo 2", "env 2", "env 3", "wheel" };
         for (int k = 0; k < 5; k++) {
             float y = oy + 118 + (float)k * 72;
-            button(juce::String("dst ") + dst[k], qx + 42, y, dst[k], [&S, k] { S.oscDst = k; }, [&S, &P, k] {
+            button(juce::String("dst ") + dst[k], qx + 42, y, dst[k], [&S, k] { S.oscDst = k; S.sayEditing(); }, [&S, &P, k] {
                 /* the pilot LED: some source modulates this destination (of the chosen oscillator) */
                 bool used = false;
                 int sd = S.oscDst, ss = S.oscSrc; S.oscDst = k;
@@ -350,7 +350,7 @@ void PanelView::build()
                 bool sel = S.oscDst == k;
                 return used ? (sel ? 3.0f : -1.0f) : (sel ? 1.0f : 0.0f);
             });
-            button(juce::String("src ") + src[k], qx + 220, y, src[k], [&S, k] { S.oscSrc = k; }, [&S, &P, k] {
+            button(juce::String("src ") + src[k], qx + 220, y, src[k], [&S, k] { S.oscSrc = k; S.sayEditing(); }, [&S, &P, k] {
                 /* (a route in use: a pilot LED beside it; the cap: the source being edited) */
                 int save = S.oscSrc; S.oscSrc = k; int t = S.modTarget(); S.oscSrc = save;
                 bool used = t >= 0 && sn_u127(P.value(t)) != 64, sel = S.oscSrc == k;
@@ -400,7 +400,7 @@ void PanelView::build()
     {
         const char *src[5] = { "lfo 1", "lfo 2", "env 2", "env 3", "wheel" };
         for (int k = 0; k < 5; k++)
-            button(juce::String("fsrc ") + src[k], gx + 180, oy + 118 + (float)k * 72, src[k], [&S, k] { S.filtSrc = k; }, [&S, &P, k] {
+            button(juce::String("fsrc ") + src[k], gx + 180, oy + 118 + (float)k * 72, src[k], [&S, k] { S.filtSrc = k; static const char *const N[5] = { "LFO 1", "LFO 2", "ENV 2", "ENV 3", "wheel" }; S.sayEditing(juce::String("Filter mod depth from ") + N[k]); }, [&S, &P, k] {
                 bool used = sn_u127(P.value(P_FILT(FP_MOD_FREQ + k))) != 64 || sn_u127(P.value(P_FILT(FP_MOD_RES + k))) != 64, sel = S.filtSrc == k;
                 return used ? (sel ? 3.0f : -1.0f) : (sel ? 1.0f : 0.0f);
             });
@@ -413,8 +413,8 @@ void PanelView::build()
     off = OFF_LOW;
     section({ lx, oy, 290, 465 }, "LFOs", lx + 18, oy + 38, C_BLUE, 30.0f);
     button("lfo menu", lx + 50, oy + 92, "menu", menuBtn(M_LFO), isMenu(M_LFO));
-    button("lfo1", lx + 140, oy + 92, "lfo 1", [&S] { S.lfoSel = 0; }, [&S] { return S.lfoSel == 0 ? 1.0f : 0.0f; });
-    button("lfo2", lx + 225, oy + 92, "lfo 2", [&S] { S.lfoSel = 1; }, [&S] { return S.lfoSel == 1 ? 1.0f : 0.0f; });
+    button("lfo1", lx + 140, oy + 92, "lfo 1", [&S] { S.lfoSel = 0; S.sayEditing("LFO 1"); }, [&S] { return S.lfoSel == 0 ? 1.0f : 0.0f; });
+    button("lfo2", lx + 225, oy + 92, "lfo 2", [&S] { S.lfoSel = 1; S.sayEditing("LFO 2"); }, [&S] { return S.lfoSel == 1 ? 1.0f : 0.0f; });
     {
         const char *w[4] = { "square", "saw", "tri", "s/h" };
         for (int k = 0; k < 4; k++)

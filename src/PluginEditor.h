@@ -133,7 +133,7 @@ public:
     bool refresh();
     juce::String name;
     bool down = false;
-    float shown = -1;
+    float shown = -100;
     juce::uint32 seed;
 };
 
@@ -330,6 +330,9 @@ public:
     void touched(int index);
     swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     juce::String context(int index) const;
+    /* a select button pressed (mod destination / source): the display says what the knobs now edit - these buttons
+       choose, they don't switch anything on or off */
+    void sayEditing(const juce::String &what = {});
     void showHostMenu(int param);
     void choosePatch(juce::Component *near);
     void stepPatch(int d);
