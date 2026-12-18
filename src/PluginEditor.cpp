@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
+#include "PatchFolderIO.h"
 #include "BinaryData.h"
 #include "Art.h"
 #include <cmath>
@@ -493,11 +494,20 @@ void Shell::choosePatch(juce::Component *near)
     if (proc.userPresets.empty())
         m.addItem(-1, "(WRITE keeps the sound as a program of your own)", false, false);
     m.addSeparator();
+    m.addItem(900001, "Open program folder");
+    m.addItem(900002, "Import programs... (.slova files or a .zip)");
+    m.addSeparator();
     m.addItem(900000, "MPE (each note its own bend, pressure, slide)", true, proc.mpeOn.load());
     juce::Component::SafePointer<Shell> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near).withMinimumWidth(280), [self](int r) {
         if (self == nullptr || r <= 0) return;
         if (r == 900000) { self->proc.mpeOn = !self->proc.mpeOn.load(); return; }
+        if (r == 900001) { pfio::open(SnProcessor::presetFolder()); return; }
+        if (r == 900002) {
+            auto *pr = &self->proc;
+            pfio::choose(*self, SnProcessor::presetFolder(), ".slova", "program", [pr] { pr->loadUserPresets(); });
+            return;
+        }
         self->proc.loadPatch(r - 1);
         self->closeMenu();
     });
