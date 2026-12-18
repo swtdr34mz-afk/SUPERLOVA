@@ -493,11 +493,21 @@ void Shell::choosePatch(juce::Component *near)
     if (proc.userPresets.empty())
         m.addItem(-1, "(WRITE keeps the sound as a program of your own)", false, false);
     m.addSeparator();
+    m.addItem(900001, "Open the program folder (copy .slova files in or out)");
+    m.addItem(900002, "Read the program folder again");
+    m.addSeparator();
     m.addItem(900000, "MPE (each note its own bend, pressure, slide)", true, proc.mpeOn.load());
     juce::Component::SafePointer<Shell> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near).withMinimumWidth(280), [self](int r) {
         if (self == nullptr || r <= 0) return;
         if (r == 900000) { self->proc.mpeOn = !self->proc.mpeOn.load(); return; }
+        if (r == 900001) {   /* (made if it isn't there yet, so the player always lands in the right place) */
+            auto f = self->proc.presetFolder();
+            f.createDirectory();
+            f.startAsProcess();
+            return;
+        }
+        if (r == 900002) { self->proc.loadUserPresets(); return; }
         self->proc.loadPatch(r - 1);
         self->closeMenu();
     });

@@ -88,6 +88,21 @@ int main()
         sh.keypad(0); sh.keypad(0); sh.keypad(3);
         check(proc.getCurrentProgram() == 3, "the keypad: 0 0 3 is program A003");
     }
+    {   /* the program folder: a .slova copied in from outside (a shared one, a backup) shows after "Read again" */
+        SnProcessor proc;
+        int n = proc.savePreset("UITEST SHARE");
+        juce::File f;
+        for (auto &c : SnProcessor::presetFolder().findChildFiles(juce::File::findFiles, true, "UITEST SHARE*.slova")) f = c;
+        auto copy = SnProcessor::presetFolder().getChildFile("UITEST COPIED IN.slova");
+        bool copied = n >= 0 && f.existsAsFile() && f.copyFileTo(copy);
+        size_t before = proc.userPresets.size();
+        proc.loadUserPresets();
+        int same = 0;   /* (a program keeps the name stored in it: the copy is a second "UITEST SHARE") */
+        for (auto &u : proc.userPresets) same += u.name == "UITEST SHARE" ? 1 : 0;
+        bool found = same == 2;
+        check(copied && found && proc.userPresets.size() == before + 1, "program folder: a file copied in shows after reading the folder again");
+        f.deleteFile(); copy.deleteFile();
+    }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }

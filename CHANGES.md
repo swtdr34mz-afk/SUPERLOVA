@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Program menu: "Open the program folder" to copy your own .slova programs in or out (sharing, backups), and "Read the program folder again" after copying new ones in
 
 ## 0.8
 - Panel buttons: a cap or its LED no longer stays lit (or dark) after the choice has moved on, e.g. the oscillator buttons, 1*3 and 2*3
