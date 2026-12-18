@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New: the program menu opens your program folder (Explorer, Finder or file manager) and imports programs: .slova files or a .zip of them. (Thanks Wikter for the idea!) <!-- no-announce -->
 
 ## 1.1
 - Fix: the window opens again at once - the drawn panel stays ready while the plugin is loaded instead of being drawn anew every time <!-- no-announce -->
