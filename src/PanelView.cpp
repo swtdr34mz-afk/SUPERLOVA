@@ -6,6 +6,7 @@
  * under a section zoom the section is drawn again on its own, sharp); the knobs, the buttons and the VFD are drawn as
  * they change. */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "BinaryData.h"
 #include "Art.h"
 #include <cmath>
@@ -127,12 +128,12 @@ void PanelView::build()
     auto toggle = [&S, &P](int p) {
         return [&S, &P, p] {
             auto *par = P.param(p);
-            par->beginChangeGesture(); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); par->endChangeGesture();
+            swtd::gestureBegin(par); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); swtd::gestureEnd(par);
             S.touched(p);
         };
     };
     auto setTo = [&S, &P](int p, float v) {
-        return [&S, &P, p, v] { auto *par = P.param(p); par->beginChangeGesture(); P.setValue(p, v); par->endChangeGesture(); S.touched(p); };
+        return [&S, &P, p, v] { auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, v); swtd::gestureEnd(par); S.touched(p); };
     };
     auto isMenu = [&S](Menu m) { return [&S, m] { return S.menu == m ? (((juce::Time::getMillisecondCounter() / 350) & 1) ? 1.0f : 0.55f) : 0.0f; }; };
     auto menuBtn = [&S](Menu m) { return [&S, m] { S.openMenu(m); }; };
@@ -308,7 +309,7 @@ void PanelView::build()
             return [&S, &P, w] {
                 if (S.oscSel >= 3) { S.say("Not Available", "a waveform is an oscillator's"); return; }
                 int p = P_OSC(S.oscSel, OP_WAVE);
-                auto *par = P.param(p); par->beginChangeGesture(); P.setValue(p, (float)w); par->endChangeGesture();
+                auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, (float)w); swtd::gestureEnd(par);
                 S.touched(p);
             };
         };
@@ -375,7 +376,7 @@ void PanelView::build()
             auto *par = P.param(p);
             bool on = P.value(p) > 0.5f;
             if (on && S.menu != M_SPECIAL) { S.openMenu(M_SPECIAL); return; }
-            par->beginChangeGesture(); P.setValue(p, on ? 0.0f : 1.0f); par->endChangeGesture();
+            swtd::gestureBegin(par); P.setValue(p, on ? 0.0f : 1.0f); swtd::gestureEnd(par);
             if (!on) S.openMenu(M_SPECIAL); else S.closeMenu();
         }, onoff(P_FILT(FP_SPECIAL)));
         texts.back().c = C_TEAL;
@@ -383,9 +384,9 @@ void PanelView::build()
         for (int k = 0; k < 3; k++)
             button(ty[k], fx + 115 + (float)k * 62, oy + 172, ty[k], [&S, &P, k] {
                 auto *a = P.param(P_FILT(FP_TYPE)), *b = P.param(P_FILT(FP_SPECIAL));
-                a->beginChangeGesture(); b->beginChangeGesture();
+                swtd::gestureBegin(a); swtd::gestureBegin(b);
                 P.setValue(P_FILT(FP_TYPE), (float)k); P.setValue(P_FILT(FP_SPECIAL), 0.0f);
-                a->endChangeGesture(); b->endChangeGesture();
+                swtd::gestureEnd(a); swtd::gestureEnd(b);
                 S.touched(P_FILT(FP_TYPE));
                 if (S.menu == M_SPECIAL) S.closeMenu();
             }, [&P, k] { return P.value(P_FILT(FP_SPECIAL)) < 0.5f && (int)std::lround(P.value(P_FILT(FP_TYPE))) == k ? 1.0f : 0.0f; });
@@ -420,13 +421,13 @@ void PanelView::build()
         for (int k = 0; k < 4; k++)
             button(juce::String("lfo ") + w[k], lx + 42 + (float)k * 68, oy + 172, w[k], [&S, &P, k] {
                 int p = P_LFO(S.lfoSel, LP_WAVE);
-                auto *par = P.param(p); par->beginChangeGesture(); P.setValue(p, (float)k); par->endChangeGesture(); S.touched(p);
+                auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, (float)k); swtd::gestureEnd(par); S.touched(p);
             }, [&S, &P, k] { return (int)std::lround(P.value(P_LFO(S.lfoSel, LP_WAVE))) == k ? 1.0f : 0.0f; });
         const char *rg[3] = { "slow", "normal", "fast" };
         for (int k = 0; k < 3; k++)
             button(juce::String("lfo ") + rg[k], lx + 55 + (float)k * 90, oy + 252, rg[k], [&S, &P, k] {
                 int p = P_LFO(S.lfoSel, LP_RANGE);
-                auto *par = P.param(p); par->beginChangeGesture(); P.setValue(p, (float)k); par->endChangeGesture(); S.touched(p);
+                auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, (float)k); swtd::gestureEnd(par); S.touched(p);
             }, [&S, &P, k] { return (int)std::lround(P.value(P_LFO(S.lfoSel, LP_RANGE))) == k ? 1.0f : 0.0f; });
         knob([&S] { return P_LFO(S.lfoSel, LP_SPEED); }, "speed", lx + 80, oy + 378, KD, C_BLUE);
         knob([&S] { return P_LFO(S.lfoSel, LP_DELAY); }, "delay", lx + 210, oy + 378, KD, C_BLUE);
@@ -443,7 +444,7 @@ void PanelView::build()
                    [&S, k] { return S.envSel == k ? 1.0f : 0.0f; });
         button("env trigger", nx + 420, oy + 92, "trigger", [&S, &P] {
             int p = P_ENV(S.envSel, EP_MULTI);
-            auto *par = P.param(p); par->beginChangeGesture(); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); par->endChangeGesture(); S.touched(p);
+            auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); swtd::gestureEnd(par); S.touched(p);
         }, [&S, &P] { return P.value(P_ENV(S.envSel, EP_MULTI)) > 0.5f ? 1.0f : 0.0f; });
         text(nx + 420, oy + 54, "multi", 15.0f, C_GREEN);
         const char *kn[4] = { "attack", "decay", "sustain", "release" };

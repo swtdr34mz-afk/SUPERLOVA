@@ -3,6 +3,7 @@
 /* What the panel's parts do: the fonts, the controls (knobs, data knobs, buttons), the VFD and what it shows, the
  * menus' pages, the keypad, the programs (the list, stepping, WRITE, COMPARE), the window (its size kept), the zoom. */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "PatchFolderIO.h"
@@ -117,8 +118,8 @@ bool Control::hostMenu(const juce::MouseEvent &e)
     shell.showHostMenu(index());
     return true;
 }
-void Control::begin() { int i = index(); if (i >= 0) { shell.proc.param(i)->beginChangeGesture(); shell.touched(i); } }
-void Control::end() { int i = index(); if (i >= 0) shell.proc.param(i)->endChangeGesture(); }
+void Control::begin() { int i = index(); if (i >= 0) { swtd::gestureBegin(shell.proc.param(i)); shell.touched(i); } }
+void Control::end() { int i = index(); if (i >= 0) swtd::gestureEnd(shell.proc.param(i)); }
 bool Control::changed()
 {
     float v = value();
@@ -178,7 +179,7 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
     float m = sn_param_max(i);
     auto k = sn_param_info(i)->kind;
     float step = (k == PK_CHOICE || k == PK_SWITCH) ? 1.0f / juce::jmax(1.0f, m) : 1.0f / 127.0f;
-    begin(); setNorm(norm() + (w.deltaY > 0 ? step : -step) * (std::abs(w.deltaY) > 0.3f ? 3.0f : 1.0f)); end();
+    begin(); setNorm(norm() + ((swtd::wheelSteps(this, w) * step)) * (std::abs(w.deltaY) > 0.3f ? 3.0f : 1.0f)); end();
 }
 
 /* -------------------------------------------------------------------------------- data knob --- */
@@ -211,7 +212,7 @@ void DataKnob::mouseDrag(const juce::MouseEvent &e)
     while (acc <= -det) { acc += det; step(-1, e.mods.isShiftDown()); }
 }
 void DataKnob::mouseUp(const juce::MouseEvent &) {}
-void DataKnob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) { if (w.deltaY != 0) step(w.deltaY > 0 ? 1 : -1, false); }
+void DataKnob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) { if (w.deltaY != 0) step(swtd::wheelSteps(this, w), false); }
 
 /* ----------------------------------------------------------------------------------- button --- */
 void Button::paint(juce::Graphics &g)
@@ -356,8 +357,8 @@ void Vfd::mouseDown(const juce::MouseEvent &e)
 void Vfd::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     if (w.deltaY == 0) return;
-    if (shell.menu != M_NONE) shell.stepPage(w.deltaY > 0 ? -1 : 1);
-    else shell.stepPatch(w.deltaY > 0 ? -1 : 1);
+    if (shell.menu != M_NONE) shell.stepPage((-swtd::wheelSteps(this, w)));
+    else shell.stepPatch((-swtd::wheelSteps(this, w)));
 }
 
 /* ------------------------------------------------------------------------------------ shell --- */
@@ -655,9 +656,9 @@ void Shell::dataStep(int which, int d, bool fine)
     if (k == PK_CHOICE || k == PK_SWITCH) v += (float)d;
     else v += (float)d / 127.0f * (fine ? 1.0f : 1.0f);
     auto *par = proc.param(p);
-    par->beginChangeGesture();
+    swtd::gestureBegin(par);
     proc.setValue(p, v);
-    par->endChangeGesture();
+    swtd::gestureEnd(par);
     if (menu == M_NONE) { lastTouched = p; touchedAt = juce::Time::getMillisecondCounter(); }
 }
 
