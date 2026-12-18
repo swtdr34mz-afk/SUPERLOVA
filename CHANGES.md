@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- Version 1.0: version numbers are now the same scheme across all plugins. [major] <!-- no-announce -->
+
+## 1.0
+- Version 1.0: version numbers are now the same scheme across all plugins. <!-- no-announce -->
 
 ## 0.8
 - Panel buttons: a cap or its LED no longer stays lit (or dark) after the choice has moved on, e.g. the oscillator buttons, 1*3 and 2*3
