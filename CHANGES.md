@@ -11,6 +11,8 @@ Discord post follow.
 - One FM switch in the oscillators for the chosen ring modulator or the noise; the faders and phone buttons now sit under the name
 - One view only: the 4:3 layout is gone. The fader page wears the new blue look with the same plates
 - More like a photograph: knobs rendered from their shape and lit by the lamp, printed pointers, silkscreen print in a new typeface, the lamp falling off across the panel, less glitter in the lacquer
+- Scales and captions in one light ink, lime only for the section names, red only for lights; new upright fader caps with a dished top, slots with depth, buttons lit from inside
+- The lights on the fader page no longer have a square glow
 - The program keypad, the vocoder, the page buttons, power, phones and inputs are gone: programs from the display (right click / find), everything else where it was
 
 ## 1.4

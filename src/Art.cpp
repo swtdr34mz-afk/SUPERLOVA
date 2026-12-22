@@ -251,8 +251,9 @@ void led(juce::Graphics &g, juce::Point<float> c, float r, Colour col, float on)
 {
     on = juce::jlimit(0.0f, 1.0f, on);
     if (on > 0.02f) {
-        juce::ColourGradient glow(col.withAlpha(0.55f * on), c.x, c.y, col.withAlpha(0.0f), c.x + r * 4.5f, c.y, true);
-        g.setGradientFill(glow); g.fillEllipse(c.x - r * 4.5f, c.y - r * 4.5f, r * 9, r * 9);
+        juce::ColourGradient glow(col.withAlpha(0.42f * on), c.x, c.y, col.withAlpha(0.0f), c.x + r * 4.0f, c.y, true);
+        glow.addColour(0.45, col.withAlpha(0.12f * on));
+        g.setGradientFill(glow); g.fillEllipse(c.x - r * 4.0f, c.y - r * 4.0f, r * 8, r * 8);
     }
     g.setColour(Colour(0xc0000000)); g.fillEllipse(c.x - r - 0.8f, c.y - r - 0.6f, r * 2 + 1.6f, r * 2 + 1.6f);
     Colour off = col.withMultipliedBrightness(0.28f).withMultipliedSaturation(0.7f);
@@ -388,7 +389,7 @@ Image knob(float d, juce::uint32 seed, float scale)
     const int NR = 64;
     {
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::readWrite);
-    const int IW = img.getWidth(), SS = 3;
+    const int IW = img.getWidth(), SS = scale >= 1.9f ? 2 : 3;
     for (int yy = 0; yy < IW; yy++)
         for (int xx = 0; xx < IW; xx++) {
             float cr = 0, cgr = 0, cb = 0, cov = 0;
@@ -466,6 +467,56 @@ void powerButton(juce::Graphics &g, juce::Rectangle<float> r)
 
 
 /* the Supernova's buttons: a round rubber cap in a dark collar, a red lamp under it (lit, the whole cap glows) */
+/* a button's cap, per pixel from its shape: soft matte plastic, a rounded edge, a shallow dish on top where the finger
+   goes, lit by the same lamp as the knobs; switched on, red light comes through it from below (brightest over the LED),
+   the surface still catching the lamp */
+static Image buttonCap(float r, float lit, bool down, juce::uint32 seed, float scale)
+{
+    seed = seed % 12u + 1u;
+    const int lq = (int)std::lround(lit * 8.0f);
+    lit = (float)lq / 8.0f;
+    juce::uint64 key = (12ull << 60) ^ ((juce::uint64)(int)(scale * 4) << 48) ^ ((juce::uint64)(int)(r * 10) << 32) ^ ((juce::uint64)lq << 16) ^ ((juce::uint64)down << 24) ^ seed;
+    auto &cc = cache();
+    if (auto it = cc.find(key); it != cc.end()) return it->second;
+    Rng rn(seed * 977u);
+    const float size = r * 2 + 4.0f, c = size * 0.5f, tone = 0.88f + 0.22f * rn.next(), wear = rn.next();
+    const V3 l = norm3({ 0.42f, -0.55f, 0.72f }), hv = norm3({ l.x, l.y, l.z + 1.0f });
+    const int N = (int)std::ceil(size * scale), SS = scale >= 1.9f ? 2 : 3;
+    Image img(Image::ARGB, N, N, true, juce::SoftwareImageType());
+    juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
+    for (int yy = 0; yy < N; yy++)
+        for (int xx = 0; xx < N; xx++) {
+            float cr = 0, cg = 0, cb = 0, cov = 0;
+            for (int q = 0; q < SS * SS; q++) {
+                float x = ((float)xx + ((float)(q % SS) + 0.5f) / (float)SS) / scale - c, y = ((float)yy + ((float)(q / SS) + 0.5f) / (float)SS) / scale - c;
+                float d = std::sqrt(x * x + y * y);
+                if (d > r) continue;
+                float ux = d > 0 ? x / d : 0, uy = d > 0 ? y / d : 0, e = r - d;
+                float bev = 1.0f - smooth(0.0f, 4.6f, e);
+                float k = 2.1f * bev * bev - 0.20f * smooth(0.0f, r * 0.75f, d) * (1.0f - bev);
+                float n1 = vnoise(x * 3.2f, y * 3.2f, seed), n2 = vnoise(x * 3.2f + 9.0f, y * 3.2f, seed);
+                V3 n = norm3({ ux * k + 0.05f * (n1 - 0.5f), uy * k + 0.05f * (n2 - 0.5f), 1.0f });
+                float diff = std::max(0.0f, dot3(n, l)), nh = std::max(0.0f, dot3(n, hv));
+                float ao = 0.45f + 0.55f * smooth(0.0f, 2.2f, e);
+                float gl = wear * (1.0f - smooth(0.0f, r * 0.6f, d));
+                float spec = 0.10f * std::pow(nh, 9.0f) + (0.05f + 0.07f * gl) * std::pow(nh, 40.0f);
+                float lv = 0.115f * tone * (0.28f + 0.95f * diff) * ao, sp = spec * ao * (down ? 0.6f : 1.0f);
+                /* the light through it: a hot middle over the LED, the thick edge darker and deeper */
+                float t = d / r, hot = std::exp(-t * t * 3.2f), body = 1.0f - 0.62f * smooth(0.35f, 1.0f, t);
+                float em = lit * body * (0.93f + 0.07f * n1);
+                cr += lv * (1 - 0.5f * lit) + sp + em * (0.80f + 0.35f * hot);
+                cg += lv * (1 - 0.7f * lit) + sp * 0.98f + em * (0.075f + 0.52f * hot * hot);
+                cb += lv * 1.05f * (1 - 0.7f * lit) + sp * 0.95f + em * (0.045f + 0.34f * hot * hot);
+                cov += 1.0f;
+            }
+            if (cov <= 0) continue;
+            auto v = [&](float a) { return juce::jlimit(0.0f, 1.0f, a / cov); };
+            bd.setPixelColour(xx, yy, Colour::fromFloatRGBA(v(cr), v(cg), v(cb), cov / (float)(SS * SS)));
+        }
+    cc[key] = img;
+    return img;
+}
+
 void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, bool down, juce::uint32 seed)
 {
     Rng rn(seed);
@@ -479,41 +530,25 @@ void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, b
         juce::ColourGradient halo(Colour(0xffff3a1c).withAlpha(0.22f * lit), c.x, c.y, Colour(0x00ff2a12), c.x + r * 2.0f, c.y, true);
         g.setGradientFill(halo); g.fillEllipse(c.x - r * 2.0f, c.y - r * 2.0f, r * 4.0f, r * 4.0f);
     }
-    /* the collar (a hole in the panel, its edge), the cap's shadow */
-    g.setColour(Colour(0x50000000)); g.fillEllipse(c.x - r - 2.4f, c.y - r + 1.2f, r * 2 + 4.8f, r * 2 + 4.8f);
-    g.setColour(Colour(0xff0c0c0d)); g.fillEllipse(c.x - r - 1.6f, c.y - r - 1.6f, r * 2 + 3.2f, r * 2 + 3.2f);
-    g.setColour(Colour(0x28ffffff)); g.drawEllipse(c.x - r - 1.8f, c.y - r - 1.4f, r * 2 + 3.6f, r * 2 + 3.6f, 0.6f);
-    float dr = down ? r * 0.93f : r;
-    float cy = c.y + (down ? 0.6f : 0.0f);
-    /* the rubber: dark grey, matte, flat-topped (a soft roll at its edge); lit, red light through it from inside -
-       deepest red at the rim, warm and bright in the middle, never a glossy ball */
-    float tone = 0.9f + 0.16f * rn.next();
-    Colour off1 = Colour(0xff3a3c41).withMultipliedBrightness(tone), off2 = Colour(0xff1e1f22);
-    juce::ColourGradient body(off1, c.x, cy - dr * 0.2f, off2, c.x, cy + dr, true);
-    g.setGradientFill(body); g.fillEllipse(c.x - dr, cy - dr, dr * 2, dr * 2);
-    if (lit > 0.02f) {
-        juce::ColourGradient glow(Colour(0xffff8a66).withAlpha(lit), c.x, cy, Colour(0xff9a1208).withAlpha(lit), c.x + dr, cy, true);
-        g.setGradientFill(glow); g.fillEllipse(c.x - dr, cy - dr, dr * 2, dr * 2);
-        juce::ColourGradient core(Colour(0xffffe0c8).withAlpha(0.5f * lit), c.x, cy, Colour(0x00ff7050), c.x + dr * 0.6f, cy, true);
-        g.setGradientFill(core); g.fillEllipse(c.x - dr * 0.6f, cy - dr * 0.6f, dr * 1.2f, dr * 1.2f);
-    }
-    /* the roll at the edge: lit top left, shade bottom right; the matte top's texture */
+    /* the hole in the panel (its far edge catching the lamp), the cap standing in it, its shadow away from the lamp */
     {
-        juce::Path e; e.addCentredArc(c.x, cy, dr - 1.0f, dr - 1.0f, 0, -1.9f, 0.3f, true);
-        g.setColour(Colour(0xffffffff).withAlpha(0.10f + 0.05f * lit)); g.strokePath(e, juce::PathStrokeType(1.4f));
-        juce::Path d; d.addCentredArc(c.x, cy, dr - 1.0f, dr - 1.0f, 0, 1.4f, 3.6f, true);
-        g.setColour(Colour(0x50000000)); g.strokePath(d, juce::PathStrokeType(1.6f));
+        const float h = down ? 0.4f : 1.0f;
+        juce::ColourGradient sh(Colour(0x78000000), c.x - 2.5f * h, c.y + 3.5f * h, Colour(0x00000000), c.x - 2.5f * h + r + 7.0f, c.y + 3.5f * h, true);
+        sh.addColour((double)(r - 1.0f) / (r + 7.0f), Colour(0x78000000));
+        g.setGradientFill(sh); g.fillEllipse(c.x - 2.5f * h - r - 7.0f, c.y + 3.5f * h - r - 7.0f, (r + 7.0f) * 2, (r + 7.0f) * 2);
     }
-    for (int i = 0; i < 10; i++) {
-        float a = rn.next() * 6.28f, d = std::sqrt(rn.next()) * dr * 0.8f;
-        g.setColour(Colour(0x0affffff)); g.fillEllipse(c.x + std::cos(a) * d, cy + std::sin(a) * d, 1.0f, 1.0f);
+    g.setColour(Colour(0xff060709)); g.fillEllipse(c.x - r - 1.5f, c.y - r - 1.5f, r * 2 + 3.0f, r * 2 + 3.0f);
+    {
+        juce::Path e; e.addCentredArc(c.x, c.y, r + 1.7f, r + 1.7f, 0, 2.6f, 5.2f, true);
+        g.setColour(Colour(0x38d0dcff)); g.strokePath(e, juce::PathStrokeType(0.7f));
     }
-    /* worn: the middle a touch smoother on some, a speck of dust on others */
-    if (rn.next() > 0.6f) { g.setColour(Colour(0x0cffffff)); g.fillEllipse(c.x - dr * 0.35f, cy - dr * 0.3f, dr * 0.7f, dr * 0.55f); }
-    if (rn.next() > 0.7f) {
-        float a = rn.next() * 6.28f, d = rn.next() * dr * 0.7f;
-        g.setColour(Colour(0x60d8d4cc)); g.fillEllipse(c.x + std::cos(a) * d, cy + std::sin(a) * d, 0.9f, 0.7f);
+    {
+        float sc = juce::jlimit(1.0f, 3.0f, std::ceil(g.getInternalContext().getPhysicalPixelScaleFactor() * 2.0f) / 2.0f);
+        auto img = buttonCap(r, lit, down, seed, sc);
+        const float size = (float)img.getWidth() / sc, mid = r + 2.0f;
+        g.setOpacity(1.0f); g.drawImage(img, juce::Rectangle<float>(c.x - mid, c.y - mid + (down ? 0.6f : 0.0f), size, size));
     }
+    juce::ignoreUnused(rn);
     if (pilot) {
         /* a 3 mm LED in a black bezel, up and right of the cap: clearly not the button itself */
         juce::Point<float> p(c.x + r + 10.0f, c.y - r - 1.0f);
@@ -586,10 +621,10 @@ Image cap(juce::uint32 seed, float scale, float px0, float py0)
         for (int i = 0; i < 10; i++) {
             float t = (float)i / 9.0f;
             g.setColour(Colour::fromFloatRGBA(0, 0, 0, 0.085f * (1.0f - t)));
-            g.fillRoundedRectangle(juce::Rectangle<float>(CAP_CX - 19.0f - 2.5f, CAP_CY - 10.0f + 4.5f, 38.0f, 25.0f).expanded(t * 5.0f), 3.0f + t * 4.0f);
+            g.fillRoundedRectangle(juce::Rectangle<float>(CAP_CX - 13.5f - 3.5f, CAP_CY - 18.0f + 6.0f, 27.0f, 38.0f).expanded(t * 5.0f), 3.0f + t * 4.0f);
         }
-        g.setColour(Colour(0x90000000));
-        g.fillRoundedRectangle(juce::Rectangle<float>(CAP_CX - 19.0f - 0.5f, CAP_CY - 10.5f + 2.0f, 38.0f, 25.0f), 3.0f);
+        g.setColour(Colour(0x98000000));
+        g.fillRoundedRectangle(juce::Rectangle<float>(CAP_CX - 13.5f - 1.0f, CAP_CY - 18.0f + 2.0f, 27.5f, 38.0f), 3.0f);
     }
     /* the lamp seen from the cap's place, the eye (px0, py0: where it stands, in the panel's units) */
     const Light LAMP = sn_art::LAMP;
@@ -598,7 +633,7 @@ Image cap(juce::uint32 seed, float scale, float px0, float py0)
     V3 hv = norm3({ l.x + eye.x, l.y + eye.y, l.z + eye.z });
     const float tilt = rn.bi() * 0.012f, ca = std::cos(tilt), sa = std::sin(tilt);
     const float tint = rn.bi() * 0.018f, wear = rn.next(), polish = 0.3f + 0.5f * rn.next();
-    const float A = 19.0f, B = 10.5f, R = 3.0f, FRONT = 4.6f;    /* half width, half depth of the top, its corner; the front face */
+    const float A = 13.5f, B = 18.0f, R = 2.4f, FRONT = 3.4f;    /* half width, half depth of the top, its corner; the front face */
     const juce::uint32 ns = seed * 7u + 3u;
     /* the rounded box's signed distance (negative inside) */
     auto sdBox = [](float x, float y, float a, float b, float r) {
@@ -609,12 +644,11 @@ Image cap(juce::uint32 seed, float scale, float px0, float py0)
     auto height = [&](float x, float y) {
         float d = sdBox(x, y, A, B, R);
         float dy = y / B;
-        float z = 4.0f + 0.85f * dy * dy;                                       /* the dish: lower in the middle */
+        float z = 4.0f + 4.6f * dy * dy;                                        /* the dish the fingertip lies in */
         float ady = std::abs(dy);
-        if (ady > 0.42f && ady < 0.93f) {                                       /* the grip: ridges across */
-            float ph = (ady - 0.42f) / 0.51f * 3.0f;
-            float r0 = std::sin(ph * PI);
-            z += 0.16f * r0 * r0 * smooth(0.0f, 1.2f, -d);
+        if (ady > 0.30f && ady < 0.90f) {                                       /* the grip: fine ridges across */
+            float r0 = std::sin((ady - 0.30f) / 0.60f * 5.0f * PI);
+            z += 0.34f * r0 * r0 * smooth(0.0f, 1.6f, -d);
         }
         if (-d < 1.6f) { float t = 1.6f - std::max(0.0f, -d); z -= t * t * 0.55f; }   /* the rounded edge */
         z += 0.015f * vnoise(x * 6.0f, y * 6.0f, ns);                          /* (moulded: never perfectly smooth) */
@@ -636,12 +670,12 @@ Image cap(juce::uint32 seed, float scale, float px0, float py0)
                         float h0 = height(x, y);
                         V3 n = norm3({ -(height(x + e, y) - h0) / e, -(height(x, y + e) - h0) / e, 1.0f });
                         float alb = 0.15f + tint;
-                        bool line = std::abs(y) < 0.8f && std::abs(x) < A - 2.2f;
+                        bool line = std::abs(y) < 0.95f && std::abs(x) < A - 0.6f;
                         float gl = polish * (1.0f - smooth(0.0f, 0.8f, std::abs(y) / B));   /* (thumbs polish the middle) */
                         if (line) {
                             /* the paint: thinner in the middle where thumbs pass, here and there a little gone */
                             float thin = wear * (1.0f - smooth(2.0f, 9.0f, std::abs(x))) * smooth(0.55f, 0.85f, vnoise(x * 0.7f, 0.5f, ns + 9));
-                            alb = (0.82f - 0.1f * vnoise(x * 3.0f, y * 3.0f, ns + 2)) * (1.0f - 0.6f * thin) + (0.15f + tint) * 0.6f * thin;
+                            alb = (0.90f - 0.08f * vnoise(x * 3.0f, y * 3.0f, ns + 2)) * (1.0f - 0.35f * thin) + (0.15f + tint) * 0.35f * thin;
                         }
                         float diff = std::max(0.0f, dot3(n, l));
                         float nh = std::max(0.0f, dot3(n, hv));
@@ -650,7 +684,7 @@ Image cap(juce::uint32 seed, float scale, float px0, float py0)
                         float spec = (0.22f + 0.4f * gl) * std::pow(nh, 22.0f + 70.0f * gl) + 0.06f * std::pow(nh, 5.0f) + 0.12f * fres
                                    + 0.55f * bevel * std::pow(nh, 14.0f);
                         if (line) spec *= 0.5f;
-                        float lv = alb * (0.38f + 0.85f * diff);
+                        float lv = alb * (line ? 0.38f + 0.85f * diff : 0.24f + 2.0f * diff * diff);   /* (the dish: its lower slope towards the lamp, the upper one away) */
                         r = lv + spec; g2 = lv + spec * 0.97f; b2 = lv * 1.04f + spec * 0.9f;
                     } else if (std::abs(x) < A && y > 0 && y < B + FRONT && sdBox(x, y - FRONT * 0.5f, A, B + FRONT * 0.5f, 2.0f) <= 0) {
                         /* the front face: facing the eye and down - in its own shadow, a sheen along it */
@@ -685,9 +719,17 @@ Image cap(juce::uint32 seed, float scale, float px0, float py0)
 
 void sliderSlot(juce::Graphics &g, juce::Rectangle<float> r)
 {
-    g.setColour(Colour(0xff050506)); g.fillRoundedRectangle(r, r.getWidth() * 0.5f);
-    g.setColour(Colour(0x60000000)); g.drawRoundedRectangle(r.expanded(0.8f), r.getWidth() * 0.5f, 1.2f);
-    g.setColour(Colour(0x1effffff)); g.drawLine(r.getRight() + 0.9f, r.getY() + 3, r.getRight() + 0.9f, r.getBottom() - 3, 0.6f);
+    /* a slit milled through the panel: black inside, the sheet's cut edge showing where the lamp (above right) reaches
+       it - the left wall and the lower end -, a thin rounded-over lip */
+    const float k = r.getWidth() * 0.5f;
+    g.setColour(Colour(0x48000000)); g.drawRoundedRectangle(r.expanded(0.9f), k + 0.9f, 1.4f);
+    juce::ColourGradient in(Colour(0xff39435f), r.getX(), 0, Colour(0xff020203), r.getX() + r.getWidth() * 0.45f, 0, false);
+    g.setGradientFill(in); g.fillRoundedRectangle(r, k);
+    juce::ColourGradient top(Colour(0xf0000000), 0, r.getY(), Colour(0x00000000), 0, r.getY() + 16.0f, false);
+    g.setGradientFill(top); g.fillRoundedRectangle(r, k);
+    juce::Path e; e.addCentredArc(r.getCentreX(), r.getBottom() - k, k + 0.7f, k + 0.7f, 0, PI * 0.5f, PI * 1.5f, true);
+    g.setColour(Colour(0x50c8d6ff)); g.strokePath(e, juce::PathStrokeType(0.8f));
+    g.setColour(Colour(0x2cc8d6ff)); g.drawLine(r.getX() - 0.7f, r.getY() + k, r.getX() - 0.7f, r.getBottom() - k, 0.7f);
 }
 
 void stripe(juce::Graphics &g, juce::Rectangle<float> r, Colour c, juce::uint32 seed)
@@ -714,53 +756,38 @@ void ink(Image &layer, float scale, juce::uint32 seed)
                 auto *px = (juce::PixelARGB *)(row + x * bd.pixelStride);
                 if (px->getAlpha() == 0) continue;
                 float u = (float)x / scale, v = (float)y / scale;
-                float dens = 0.80f + 0.20f * vnoise(u * 1.3f, v * 1.3f, seed) - 0.10f * vnoise(u * 0.12f, v * 0.12f, seed + 5);
-                if (vnoise(u * 3.1f, v * 3.1f, seed + 9) > 0.86f) dens *= 0.35f;   /* (a pinhole) */
+                float dens = 0.95f + 0.05f * vnoise(u * 1.3f, v * 1.3f, seed) - 0.06f * vnoise(u * 0.03f, v * 0.03f, seed + 5);
+                if (vnoise(u * 3.1f, v * 3.1f, seed + 9) > 0.93f) dens *= 0.7f;   /* (a pinhole) */
                 px->multiplyAlpha(juce::jlimit(0.0f, 1.0f, dens));
             }
         }
     }
     juce::ImageConvolutionKernel k(3);
-    k.createGaussianBlur(0.45f * scale);
+    k.createGaussianBlur(juce::jmax(0.2f, 0.2f * scale));
     k.applyToImage(layer, layer, layer.getBounds());
 }
 
-Image photo(float w, float h, float scale)
+Image photo(float w, float h)
 {
-    juce::uint64 key = (11ull << 60) ^ ((juce::uint64)(int)(scale * 4) << 48) ^ ((juce::uint64)(int)w << 24) ^ (juce::uint64)(int)h;
+    juce::uint64 key = (11ull << 60) ^ ((juce::uint64)(int)w << 24) ^ (juce::uint64)(int)h;
     auto &cc = cache();
     if (auto it = cc.find(key); it != cc.end()) return it->second;
-    const int IW = (int)std::lround(w * scale), IH = (int)std::lround(h * scale);
+    /* (all of it soft: an eighth of the size is plenty, stretched when drawn) */
+    const int IW = (int)std::lround(w / 8.0f), IH = (int)std::lround(h / 8.0f);
     Image img(Image::ARGB, IW, IH, true, juce::SoftwareImageType());
     {
         juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
-        const float lx = LAMP.lx / w, ly = LAMP.ly / h;
-        juce::uint32 st = 0x9E3779B9u;
-        for (int y = 0; y < IH; y++) {
-            auto *row = bd.getLinePointer(y);
+        for (int y = 0; y < IH; y++)
             for (int x = 0; x < IW; x++) {
                 float u = ((float)x + 0.5f) / (float)IW, v = ((float)y + 0.5f) / (float)IH;
-                /* the lens: darker towards the corners (an ellipse, the long way across) */
                 float dx = (u - 0.5f) * 2.0f, dy = (v - 0.5f) * 2.0f;
-                float vig = smooth(0.35f, 1.55f, std::sqrt(dx * dx * 0.85f + dy * dy * 0.55f));
-                /* the lamp: its light falls off away from it */
-                float ldx = (u - lx) * w / 1400.0f, ldy = (v - ly) * h / 1400.0f;
+                float vig = smooth(0.55f, 1.6f, std::sqrt(dx * dx * 0.85f + dy * dy * 0.55f));
+                float ldx = (u * w - LAMP.lx) / 1400.0f, ldy = (v * h - LAMP.ly) / 1400.0f;
                 float fall = smooth(0.15f, 1.6f, std::sqrt(ldx * ldx + ldy * ldy));
-                float dark = 0.30f * vig + 0.16f * fall;
-                float warm = 0.07f * (1.0f - fall);
-                /* the grain: a sensor's, fine and even */
-                st ^= st << 13; st ^= st >> 17; st ^= st << 5;
-                float gn = ((float)(st & 0xffff) / 65535.0f - 0.5f) * 0.05f;
-                /* one layer: dark (black) where it falls off, warm light near the lamp, the grain either way */
-                float aD = juce::jlimit(0.0f, 1.0f, dark + juce::jmax(0.0f, -gn));
-                float aL = juce::jlimit(0.0f, 1.0f, warm + juce::jmax(0.0f, gn));
-                float a = aD + aL * (1.0f - aD);
-                float lum = a > 0 ? (aL * (1.0f - aD)) / a : 0.0f;
-                juce::PixelARGB px;
-                px.setARGB((juce::uint8)(a * 255.0f), (juce::uint8)(lum * 255.0f * a), (juce::uint8)(lum * 244.0f * a), (juce::uint8)(lum * 228.0f * a));
-                *(juce::PixelARGB *)(row + x * bd.pixelStride) = px;
+                float aD = 0.20f * vig + 0.07f * fall, aL = 0.05f * (1.0f - fall);
+                float a = aD + aL * (1.0f - aD), lum = a > 0 ? aL * (1.0f - aD) / a : 0.0f;
+                bd.setPixelColour(x, y, Colour::fromFloatRGBA(lum, lum * 0.96f, lum * 0.89f, a));
             }
-        }
     }
     cc[key] = img;
     return img;

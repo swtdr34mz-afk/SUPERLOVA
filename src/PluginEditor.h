@@ -235,7 +235,7 @@ public:
     void mouseUp(const juce::MouseEvent &) override;
     void mouseDoubleClick(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
-    juce::Rectangle<float> track() const { return { (float)getWidth() * 0.5f - 2.5f, 16.0f, 5.0f, (float)getHeight() - 32.0f }; }
+    juce::Rectangle<float> track() const { return { (float)getWidth() * 0.5f - 3.0f, 28.0f, 6.0f, (float)getHeight() - 56.0f }; }
     bool bare = false;                       /* (its cap lost long ago: the bare metal stem) */
 private:
     float startV = 0;
@@ -248,7 +248,7 @@ public:
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     juce::StringArray names;
-    static constexpr float ROW = 19.0f;
+    static constexpr float ROW = 21.0f, PAD = 8.0f;   /* (PAD: room round the lights for their glow) */
 };
 
 class PSelect : public Control
@@ -283,7 +283,7 @@ private:
     std::vector<std::unique_ptr<Control>> ctrls;
     struct Band { juce::Rectangle<float> r; juce::String title; juce::Colour c; };
     std::vector<Band> bands;
-    struct Label { juce::Point<float> at; juce::String s; juce::Colour c = {}; };   /* (c set: a caption in the section's colour) */
+    struct Label { juce::Point<float> at; juce::String s; juce::Colour c = {}; float room = 0; };   /* (c set: a caption in the section's colour) */
     std::vector<Label> labels;
     std::vector<juce::Rectangle<float>> slots;
     std::vector<juce::Colour> slotColour;
