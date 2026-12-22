@@ -434,7 +434,8 @@ Shell::Shell(SnProcessor &p) : proc(p), palette(*this), panel(*this)
 {
     addChildComponent(palette);
     addAndMakeVisible(panel);
-    panel.setLayout(proc.uiLayout.load() == 1);
+    proc.uiLayout.store(0);   /* (one view only: the 4:3 one is gone) */
+    panel.setLayout(false);
     palette.layout(panel.width(), panel.height());
     palette.setVisible(paletteOpen());
     panel.setVisible(!paletteOpen());
@@ -771,7 +772,7 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
 /* the window's shape for the layout (the rack, or 4:3), at the scale kept for it */
 void SnEditor::fitLayout()
 {
-    const bool compact = proc.uiLayout.load() == 1;
+    const bool compact = false;
     const float W = (float)shell.layoutW(), H = (float)shell.layoutH();
     float s = juce::jlimit(0.3f, compact ? 1.0f : 1.2f, compact ? proc.uiScaleCompact.load() : proc.uiScale.load());
     /* (never bigger than the screen) */
@@ -792,10 +793,8 @@ SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load(), proc.uiScal
 void SnEditor::placeHelp()
 {
     const float W = shell.panel.width(), H = shell.panel.height();
-    if (!shell.panel.isCompact())
-        help.placeBesidePhone({2776.0f, 240.0f, 44.0f, 44.0f}, W, H);
-    else
-        help.place(1800.5f / W, 934.0f / H, 30.0f / W);   /* (4:3: just above it - the keys are close on the left, the frame on the right) */
+    /* (PHONE sits under the name at (2080 + 23, 826 + 130); FADERS, PHONE and the "?" are centred under it together) */
+    help.placeBesidePhone({2103.0f - 17.0f, 956.0f - 17.0f, 34.0f, 34.0f}, W, H);
 }
 
 void SnEditor::resized()

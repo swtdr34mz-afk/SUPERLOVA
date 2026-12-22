@@ -436,9 +436,8 @@ void PanelView::build()
         float sx = x + (Ww - 470.0f) * 0.5f + 150.0f, sy = y + 104.0f;
         logo = { { sx, sy }, { sx + off.x + (Wc - Ww) * 0.5f, sy + off.y } };
         off.x += (Wc - Ww) * 0.5f;
-        button("faders", sx - 90, sy + 130, "faders", [&S] { S.setPalette(!S.paletteOpen()); }, [&S] { return S.paletteOpen() ? 1.0f : 0.0f; });
-        button("layout", sx, sy + 130, "4:3", [&S] { S.setLayout(!S.panel.isCompact()); }, [this] { return compact ? 1.0f : 0.0f; });
-        auto *phone = button("phone", sx + 90, sy + 130, "phone", {}, [&S] { return S.proc.remote.isEnabled() ? 1.0f : 0.0f; });
+        button("faders", sx - 67, sy + 130, "faders", [&S] { S.setPalette(!S.paletteOpen()); }, [&S] { return S.paletteOpen() ? 1.0f : 0.0f; });
+        auto *phone = button("phone", sx + 23, sy + 130, "phone", {}, [&S] { return S.proc.remote.isEnabled() ? 1.0f : 0.0f; });
         phone->onPress = [&S, phone] { S.proc.remote.showPanel(*phone); };
         knob([] { return P_VOLUME; }, "main volume", sx + 265, y + 157.5f, KD, C_INK);
     }
