@@ -8,6 +8,7 @@ Discord post follow.
 
 ## Unreleased
 - New look, closer to the original: metallic blue panel with lime accents, plates in three rows (four in 4:3), satin knobs, matte rubber buttons lit from inside, a display with big characters
+- One FM switch in the oscillators for the chosen ring modulator or the noise; the faders, 4:3 and phone buttons now sit under the name
 - The program keypad, the vocoder, the page buttons, power, phones and inputs are gone: programs from the display (right click / find), everything else where it was
 
 ## 1.4
