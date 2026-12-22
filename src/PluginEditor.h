@@ -175,6 +175,7 @@ public:
     std::vector<Button *> buttons;
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
     static constexpr float W = 2552.0f, H = 1080.0f, WC = 2096.0f, HC = 1428.0f;
+    void sticker(juce::Graphics &g, juce::Point<float> c);   /* (the fader page wears it too) */
 private:
     Shell &shell;
     bool compact = false;
@@ -213,7 +214,6 @@ private:
     void text(float x, float y, juce::String s, float size, juce::Colour c, int just = 1, bool bold = false, float kern = 0.02f)
     { texts.push_back({ { { x, y }, c2(x, y) }, std::move(s), size, just, c, bold, kern }); }
     void plate(juce::Rectangle<float> r, const juce::String &name, juce::Colour c);
-    void sticker(juce::Graphics &g, juce::Point<float> c);
     void section(juce::Rectangle<float> r, const juce::String &name, float tx, float ty, juce::Colour c, float size = 30.0f,
                  bool shaded = false, juce::Rectangle<float> rc = {});
     void build();
@@ -282,7 +282,7 @@ private:
     std::vector<std::unique_ptr<Control>> ctrls;
     struct Band { juce::Rectangle<float> r; juce::String title; juce::Colour c; };
     std::vector<Band> bands;
-    struct Label { juce::Point<float> at; juce::String s; };
+    struct Label { juce::Point<float> at; juce::String s; juce::Colour c = {}; };   /* (c set: a caption in the section's colour) */
     std::vector<Label> labels;
     std::vector<juce::Rectangle<float>> slots;
     std::vector<juce::Colour> slotColour;
