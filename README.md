@@ -1,7 +1,7 @@
 # SUPERLOVA
 
 A polyphonic synthesizer by **swtdr34mz**, after the Novation Supernova II and its "Analogue Sound Modelling" – in
-lime. Three oscillators per voice with the Supernova's own shaping (HARDNESS from a sine to every edge, a virtual SYNC
+metallic blue and lime. Three oscillators per voice with the Supernova's own shaping (HARDNESS from a sine to every edge, a virtual SYNC
 oscillator inside each one, SYNC SKEW, FORMANT WIDTH, pulse width), two ring modulators 1*3 and 2*3 (or FM), noise,
 a filter at 12 / 18 / 24 dB (low, band, high) or one of nine SPECIAL dual filters, OVERDRIVE, three envelopes with
 A-D REPEAT, SUSTAIN RATE and SUSTAIN TIME, two LFOs up into audio, both modulation matrices, unison up to 8, an
@@ -9,17 +9,14 @@ arpeggiator, and the seven effects of every Supernova program (distortion, EQ, c
 chorus / ensemble / rotary, delay, reverb, pan / tremolo). Up to 32 voices.
 VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 / Standalone for Linux.
 
-![SUPERLOVA, 4:3](docs/panel-4x3.jpg)
+![SUPERLOVA](docs/panel.jpg)
 
-SUPERLOVA öffnet in **4:3** (LFOs, Hüllkurven, Effekte und Keypad als dritte Reihe). Der **4:3**-Taster (in
-*part edit*) schaltet auf das lange Rack und zurück; beide Größen merkt sich das Plugin getrennt.
-
-**FADERS** (ebenfalls in *part edit*) schaltet auf eine Fader-Seite um – wie bei JD-NEIN und SCHULTZ, im selben
-Limettengrün und in derselben Fenstergröße wie das Panel (das Plugin wird also nicht größer):
+**FADERS** (unter dem Namen) schaltet auf eine Fader-Seite um – wie bei JD-NEIN und SCHULTZ, im selben
+Look und in derselben Fenstergröße wie das Panel (das Plugin wird also nicht größer):
 alle wichtigen Parameter direkt, ohne Menüs und ohne Auswahl-Taster. Fader für Werte (ziehen, Shift: fein,
 Doppelklick: Grundwert, Mausrad), LEDs für wenige Auswahlwerte, kleine Fenster für lange Listen (Klick: Liste,
 Mausrad: weiter), Rechtsklick: das DAW-Menü (MIDI Learn). Panel und Fader zeigen immer dieselben Werte. Oben
-das Display wie am Panel (Klick: Programme), **PANEL** schaltet zurück, **4:3** wechselt das Format.
+das Display wie am Panel (Klick: Programme), **PANEL** schaltet zurück.
 
 ![SUPERLOVA mit Fadern](docs/panel-faders.jpg)
 
@@ -46,10 +43,10 @@ das Display wie am Panel (Klick: Programme), **PANEL** schaltet zurück, **4:3**
   ENV 3, wheel): **level** stellt den Grundwert, **mod** die Modulationstiefe. Benutzte Wege leuchten schwach. Beim
   Filter genauso (Quelle wählen, **freq** und **reso/width**). LFO 1 / 2 und ENV 1 / 2 / 3 wählen, was ihre Regler
   stellen; bei ENV 1 ist *delay / level* die Programmlautstärke.
-- **menu** jeder Sektion zeigt ihre Seiten im Display: **page** ▲▼ blättert, die beiden **data**-Knöpfe stellen die
-  obere und untere Zeile. Ohne Menü: oberer data-Knopf = Programm wählen, unterer = zuletzt bewegter Parameter.
-- **Programme:** Keypad (drei Ziffern, -1 / +1, *bank* A = Werk / U = eigene), **find** = Liste, **write** = speichern
-  (Dokumente/SUPERLOVA/Programs), **compare** = gespeicherte Fassung gegen die bearbeitete. Klick aufs Display: Liste.
+- **menu** jeder Sektion zeigt ihre Seiten im Display: nochmal **menu** (oder das Mausrad über dem Display) blättert
+  weiter, **data** und **value** stellen die obere und untere Zeile. Ohne Menü: data = Programm wählen, value = zuletzt bewegter Parameter.
+- **Programme:** Klick aufs Display oder **find** = Liste, Mausrad über dem Display = weiter, **write** = speichern
+  (Dokumente/SUPERLOVA/Programs), **compare** = gespeicherte Fassung gegen die bearbeitete.
 - **Section-Zoom:** Auf den Namen einer Sektion klicken (unter der Maus erscheint eine Lupe) – sie kommt so groß wie
   möglich und scharf nach vorn, voll bedienbar. Zurück: das X, ESC, ein Klick daneben oder nochmal auf den Namen.
 
@@ -63,7 +60,7 @@ das Display wie am Panel (Klick: Programme), **PANEL** schaltet zurück, **4:3**
 
 ## Phone remote
 
-**PHONE** (in part edit under the swtdr34mz plaque; in 4:3 above FADERS): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets the filter, the amp env and env 2, the oscillators' and noise mix, width, sync, the LFO speeds, distortion, chorus, delay, reverb, comb and level, ARP / LATCH, arp speed, detune, glide, ALL OFF and the programs (< >).
+**PHONE** (under the name, beside FADERS): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets the filter, the amp env and env 2, the oscillators' and noise mix, width, sync, the LFO speeds, distortion, chorus, delay, reverb, comb and level, ARP / LATCH, arp speed, detune, glide, ALL OFF and the programs (< >).
 Nothing to install; *New link* makes old codes stop working. Windows may ask once about network access: allow it for
 private networks.
 **EDIT** on the phone makes it your own page: hide controls, add any other control of the plugin, move and rename them, pick knob / fader / list and make your own tabs (saved on this computer; **DEFAULT** brings the original back).

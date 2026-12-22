@@ -415,6 +415,16 @@ void Vfd::paint(juce::Graphics &g)
     }
     g.drawImage(glass, r);
     sn_art::glassScratch(g, { r.getX() + r.getWidth() * 0.08f, r.getBottom() - 5 }, { r.getX() + r.getWidth() * 0.31f, r.getY() + 8 }, 0.4f, 0x5A11u);
+    /* a menu with more than one page: a small light for each at the right edge, the shown one bright */
+    if (shell.menu != M_NONE) {
+        const int n = (int)shell.pages().size();
+        for (int i = 0; n > 1 && i < n; i++) {
+            const float d = 5.0f, x = (float)getWidth() - 9.0f, y = (float)getHeight() * 0.5f + ((float)i - (float)(n - 1) * 0.5f) * 10.0f;
+            const bool on = i == juce::jlimit(0, n - 1, shell.page);
+            if (on) { g.setColour(Colour(0x40a8baff)); g.fillEllipse(x - d, y - d, d * 2, d * 2); }
+            g.setColour(on ? Colour(0xffeef2ff) : Colour(0x508aa2ff)); g.fillEllipse(x - d * 0.5f, y - d * 0.5f, d, d);
+        }
+    }
 }
 
 void Vfd::mouseDown(const juce::MouseEvent &e)
@@ -699,7 +709,11 @@ void Shell::openMenu(Menu m)
     if (m == M_VOCODER) { closeMenu(); say(fit("Vocoder", ""), fit("needs an audio input: a later version", "")); return; }
     if (m == M_INPUT) { closeMenu(); say(fit("Inputs", ""), fit("audio in: a later version", "")); return; }
     if (m == M_OSC && oscSel >= 3) { closeMenu(); say(fit("Menu only available", ""), fit("for Osc 1, 2 or 3", "")); return; }
-    if (menu == m && m != M_SPECIAL) { closeMenu(); return; }
+    if (menu == m && m != M_SPECIAL) {
+        /* the same MENU again: its next page (as on the original); after the last one the menu closes */
+        if (page + 1 < (int)pages().size()) page++; else closeMenu();
+        return;
+    }
     menu = m; page = 0;
 }
 
