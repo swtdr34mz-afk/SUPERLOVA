@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.6
 - A completely new look, closer to the original: dark metallic blue with lime names, everything in clear, centred plates, and a display with big characters that really glow
 - Knobs, buttons and fader caps are rendered from their real shape and lit by one lamp; the buttons glow from inside
 - The fader page got the same treatment: new fader caps, slots with depth, the same plates and print as the panel
