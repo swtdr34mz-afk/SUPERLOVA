@@ -173,7 +173,7 @@ public:
     std::vector<Control *> controls;
     std::vector<Button *> buttons;
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
-    static constexpr float W = 3000.0f, H = 830.0f, WC = 1964.0f, HC = 1295.0f;
+    static constexpr float W = 2552.0f, H = 1080.0f, WC = 2086.0f, HC = 1426.0f;
 private:
     Shell &shell;
     bool compact = false;
@@ -184,7 +184,7 @@ private:
     std::vector<Placed> placed;
     struct Text { Two<juce::Point<float>> at; juce::String s; float size; int just; juce::Colour c; bool bold; float kern; };
     std::vector<Text> texts;
-    struct Frame { Two<juce::Rectangle<float>> r; int kind; };     /* 0: a section's outline, 1: a shaded sub-panel, 2: the VFD's window, 3: the outer frame */
+    struct Frame { Two<juce::Rectangle<float>> r; int kind; float tw = 0; };   /* (4: a plate, tw its title's width) */     /* 0: a section's outline, 1: a shaded sub-panel, 2: the VFD's window, 3: the outer frame */
     std::vector<Frame> frames;
     struct Dots { Two<juce::Point<float>> c; float r; juce::Colour col; bool centre; };
     std::vector<Dots> dots;
@@ -192,7 +192,7 @@ private:
     std::vector<Line> lines;
     struct Section { Two<juce::Rectangle<float>> r, title; juce::String name; };
     std::vector<Section> sections;
-    Two<juce::Point<float>> plaque, arrows;
+    Two<juce::Point<float>> plaque, arrows, logo;
     juce::Image face, tag;
     float faceScale = 0;
     bool faceCompact = false;
@@ -211,6 +211,8 @@ private:
                    std::function<float()> lit, int labelPos = 0, juce::Point<float> at43 = { -1, -1 });
     void text(float x, float y, juce::String s, float size, juce::Colour c, int just = 1, bool bold = false, float kern = 0.02f)
     { texts.push_back({ { { x, y }, c2(x, y) }, std::move(s), size, just, c, bold, kern }); }
+    void plate(juce::Rectangle<float> r, const juce::String &name, juce::Colour c);
+    void sticker(juce::Graphics &g, juce::Point<float> c);
     void section(juce::Rectangle<float> r, const juce::String &name, float tx, float ty, juce::Colour c, float size = 30.0f,
                  bool shaded = false, juce::Rectangle<float> rc = {});
     void build();

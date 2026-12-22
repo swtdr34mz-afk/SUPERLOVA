@@ -7,7 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- New look, closer to the original: dark metallic blue panel with lime accents, ribbed Supernova knobs, a brighter phosphor display
+- New look, closer to the original: metallic blue panel with lime accents, plates in three rows (four in 4:3), satin knobs, matte rubber buttons lit from inside, a display with big characters
+- The program keypad, the vocoder, the page buttons, power, phones and inputs are gone: programs from the display (right click / find), everything else where it was
 
 ## 1.4
 - MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->

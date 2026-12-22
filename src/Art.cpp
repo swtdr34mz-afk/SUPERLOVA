@@ -371,52 +371,43 @@ Image knob(float d, juce::uint32 seed, float scale)
         float rr = R + 2.0f + t * 10.0f;
         g.fillEllipse(c - rr - 3.0f, c - rr + 4.0f, rr * 2, rr * 2);
     }
-    /* the Supernova knob: a wide black skirt, deep ribs all round (the lamp catches them on its side), a narrower cap
-       on it, a soft dome; each its own: a shade of the black, thumb shine on the cap, dust caught in the ribs */
-    juce::ColourGradient side(Colour(0xff2c2d31), c + R * 0.6f, c - R * 0.7f, Colour(0xff050506), c - R * 0.6f, c + R * 0.8f, true);
+    /* the Supernova knob, seen from above: black plastic, a short skirt with fine knurling (only its rim shows round
+       the cap, the ribs caught by the lamp on one side), a big flat cap barely domed, satin - not glossy. Each its own:
+       a shade of the black, a thumb-polished patch, dust in the knurl. */
+    juce::ColourGradient side(Colour(0xff1d1e21), c + R * 0.55f, c - R * 0.65f, Colour(0xff060607), c - R * 0.6f, c + R * 0.8f, true);
     g.setGradientFill(side); g.fillEllipse(c - R, c - R, R * 2, R * 2);
-    const int NR = 44;
+    const int NR = 64;
     for (int k = 0; k < NR; k++) {
         float a = ((float)k + 0.5f) / (float)NR * 2 * PI;
-        float lit = 0.5f + 0.5f * std::cos(a - 0.78f);
+        float lit = juce::jmax(0.0f, std::cos(a - 0.7f));
         float x0 = std::sin(a), y0 = -std::cos(a);
-        /* a rib: dark groove, then its lit crest */
-        g.setColour(Colour(0xc0000000));
-        g.drawLine(c + x0 * R * 0.7f, c + y0 * R * 0.7f, c + x0 * R * 0.985f, c + y0 * R * 0.985f, 1.5f);
-        float a2 = a + PI / (float)NR;
-        float x1 = std::sin(a2), y1 = -std::cos(a2);
-        g.setColour(Colour::greyLevel(0.16f + 0.5f * lit * lit * lit).withAlpha(0.85f));
-        g.drawLine(c + x1 * R * 0.71f, c + y1 * R * 0.71f, c + x1 * R * 0.975f, c + y1 * R * 0.975f, 1.1f);
-        if (rn.next() < 0.18f) {        /* dust in the groove */
-            float d = R * (0.74f + 0.2f * rn.next());
-            g.setColour(Colour(0xa0b8b2a6)); g.fillEllipse(c + x0 * d - 0.6f, c + y0 * d - 0.5f, 1.2f, 1.0f);
+        g.setColour(Colour::greyLevel(0.10f + 0.22f * lit * lit).withAlpha(0.75f));
+        g.drawLine(c + x0 * R * 0.83f, c + y0 * R * 0.83f, c + x0 * R * 0.985f, c + y0 * R * 0.985f, 0.9f);
+        if (rn.next() < 0.12f) {
+            float d = R * (0.86f + 0.1f * rn.next());
+            g.setColour(Colour(0x80aaa69c)); g.fillEllipse(c + x0 * d - 0.5f, c + y0 * d - 0.4f, 1.0f, 0.8f);
         }
     }
-    /* the skirt's edge (a bevel: lit top right) */
-    g.setColour(Colour(0x55ffffff)); { juce::Path e; e.addCentredArc(c, c, R - 0.6f, R - 0.6f, 0, -0.6f, 1.9f, true); g.strokePath(e, juce::PathStrokeType(0.9f)); }
-    g.setColour(Colour(0x90000000)); g.drawEllipse(c - R, c - R, R * 2, R * 2, 1.0f);
-    float T = R * 0.66f;
-    /* the cap's shadow on the ribs, the cap */
-    g.setColour(Colour(0x90000000)); g.fillEllipse(c - T - 1.5f, c - T + 1.5f, T * 2 + 3.0f, T * 2 + 3.0f);
-    float tone = 0.88f + 0.26f * rn.next();
-    juce::ColourGradient top(Colour(0xff3e4045).withMultipliedBrightness(tone), c + T * 0.5f, c - T * 0.65f, Colour(0xff09090a), c - T * 0.55f, c + T * 0.8f, true);
+    g.setColour(Colour(0x70000000)); g.drawEllipse(c - R, c - R, R * 2, R * 2, 1.0f);
+    float T = R * 0.81f;
+    /* the cap: its edge a soft step down to the knurl, then the satin top */
+    g.setColour(Colour(0xa0000000)); g.fillEllipse(c - T - 1.2f, c - T + 1.0f, T * 2 + 2.4f, T * 2 + 2.4f);
+    float tone = 0.9f + 0.2f * rn.next();
+    juce::ColourGradient top(Colour(0xff2a2b2f).withMultipliedBrightness(tone), c + T * 0.45f, c - T * 0.6f, Colour(0xff0d0d0f), c - T * 0.5f, c + T * 0.75f, true);
     g.setGradientFill(top); g.fillEllipse(c - T, c - T, T * 2, T * 2);
-    g.setColour(Colour(0x30ffffff)); { juce::Path e; e.addCentredArc(c, c, T - 0.5f, T - 0.5f, 0, -0.4f, 1.6f, true); g.strokePath(e, juce::PathStrokeType(1.0f)); }
-    /* the lamp in the dome, in pieces; thumb shine on some */
-    for (int k = 0; k < 6; k++) {
-        float a0 = -0.15f + (float)k * 0.22f, a1 = a0 + 0.13f;
-        if (rn.next() < 0.35f) continue;
-        juce::Path arc;
-        arc.addCentredArc(c, c, T * 0.9f, T * 0.9f, 0, a0, a1, true);
-        g.setColour(Colour(0xfffff6e6).withAlpha(0.12f + 0.25f * rn.next()));
-        g.strokePath(arc, juce::PathStrokeType(1.1f));
+    {   /* the cap's rim: a fine light edge where the lamp is, dark on the far side */
+        juce::Path e; e.addCentredArc(c, c, T - 0.6f, T - 0.6f, 0, -0.5f, 1.8f, true);
+        g.setColour(Colour(0x3cffffff)); g.strokePath(e, juce::PathStrokeType(1.0f));
+        juce::Path d; d.addCentredArc(c, c, T - 0.6f, T - 0.6f, 0, 2.4f, 4.6f, true);
+        g.setColour(Colour(0x50000000)); g.strokePath(d, juce::PathStrokeType(1.2f));
     }
-    juce::ColourGradient sheen(Colour(0x2cfff8ec), c + T * 0.3f, c - T * 0.4f, Colour(0x00fff8ec), c + T * 0.3f + T * 0.6f, c - T * 0.4f, true);
+    /* satin: one broad, soft sheen, no hard highlight */
+    juce::ColourGradient sheen(Colour(0x1cfff8ec), c + T * 0.25f, c - T * 0.35f, Colour(0x00fff8ec), c + T * 0.25f + T * 0.75f, c - T * 0.35f, true);
     g.setGradientFill(sheen); g.fillEllipse(c - T, c - T, T * 2, T * 2);
-    if (rn.next() > 0.5f) {
+    if (rn.next() > 0.45f) {   /* a thumb's polish */
         float sx = c + (rn.next() - 0.5f) * T * 0.5f, sy = c + (rn.next() - 0.3f) * T * 0.4f;
-        juce::ColourGradient th(Colour(0x16ffffff), sx, sy, Colour(0x00ffffff), sx + T * 0.45f, sy, true);
-        g.setGradientFill(th); g.fillEllipse(sx - T * 0.45f, sy - T * 0.35f, T * 0.9f, T * 0.7f);
+        juce::ColourGradient th(Colour(0x12ffffff), sx, sy, Colour(0x00ffffff), sx + T * 0.5f, sy, true);
+        g.setGradientFill(th); g.fillEllipse(sx - T * 0.5f, sy - T * 0.38f, T, T * 0.76f);
     }
     cache()[key] = img;
     return img;
@@ -446,8 +437,8 @@ void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, b
     lit = juce::jlimit(0.0f, 1.0f, lit);
     /* the glow on the panel round it */
     if (lit > 0.02f) {
-        juce::ColourGradient halo(Colour(0xffff2a12).withAlpha(0.32f * lit), c.x, c.y, Colour(0x00ff2a12), c.x + r * 2.6f, c.y, true);
-        g.setGradientFill(halo); g.fillEllipse(c.x - r * 2.6f, c.y - r * 2.6f, r * 5.2f, r * 5.2f);
+        juce::ColourGradient halo(Colour(0xffff3a1c).withAlpha(0.22f * lit), c.x, c.y, Colour(0x00ff2a12), c.x + r * 2.0f, c.y, true);
+        g.setGradientFill(halo); g.fillEllipse(c.x - r * 2.0f, c.y - r * 2.0f, r * 4.0f, r * 4.0f);
     }
     /* the collar (a hole in the panel, its edge), the cap's shadow */
     g.setColour(Colour(0x50000000)); g.fillEllipse(c.x - r - 2.4f, c.y - r + 1.2f, r * 2 + 4.8f, r * 2 + 4.8f);
@@ -455,26 +446,34 @@ void rubberButton(juce::Graphics &g, juce::Point<float> c, float r, float lit, b
     g.setColour(Colour(0x28ffffff)); g.drawEllipse(c.x - r - 1.8f, c.y - r - 1.4f, r * 2 + 3.6f, r * 2 + 3.6f, 0.6f);
     float dr = down ? r * 0.93f : r;
     float cy = c.y + (down ? 0.6f : 0.0f);
-    /* the rubber: dark grey, matte; lit, red light through it - brightest in the middle */
-    float tone = 0.92f + 0.14f * rn.next();
-    Colour off1 = Colour(0xff4b4d52).withMultipliedBrightness(tone), off2 = Colour(0xff17181a);
-    Colour on1 = Colour(0xffff5a3a), on2 = Colour(0xffa3150c);
-    Colour c1 = off1.interpolatedWith(on1, lit), c2 = off2.interpolatedWith(on2, lit);
-    juce::ColourGradient body(c1, c.x + dr * 0.35f, cy - dr * 0.45f, c2, c.x - dr * 0.6f, cy + dr * 0.85f, true);
+    /* the rubber: dark grey, matte, flat-topped (a soft roll at its edge); lit, red light through it from inside -
+       deepest red at the rim, warm and bright in the middle, never a glossy ball */
+    float tone = 0.9f + 0.16f * rn.next();
+    Colour off1 = Colour(0xff3a3c41).withMultipliedBrightness(tone), off2 = Colour(0xff1e1f22);
+    juce::ColourGradient body(off1, c.x, cy - dr * 0.2f, off2, c.x, cy + dr, true);
     g.setGradientFill(body); g.fillEllipse(c.x - dr, cy - dr, dr * 2, dr * 2);
     if (lit > 0.02f) {
-        juce::ColourGradient core(Colour(0xffffd2b0).withAlpha(0.55f * lit), c.x, cy, Colour(0x00ff6040), c.x + dr * 0.75f, cy, true);
-        g.setGradientFill(core); g.fillEllipse(c.x - dr * 0.75f, cy - dr * 0.75f, dr * 1.5f, dr * 1.5f);
+        juce::ColourGradient glow(Colour(0xffff8a66).withAlpha(lit), c.x, cy, Colour(0xff9a1208).withAlpha(lit), c.x + dr, cy, true);
+        g.setGradientFill(glow); g.fillEllipse(c.x - dr, cy - dr, dr * 2, dr * 2);
+        juce::ColourGradient core(Colour(0xffffe0c8).withAlpha(0.5f * lit), c.x, cy, Colour(0x00ff7050), c.x + dr * 0.6f, cy, true);
+        g.setGradientFill(core); g.fillEllipse(c.x - dr * 0.6f, cy - dr * 0.6f, dr * 1.2f, dr * 1.2f);
     }
-    /* the rim a little darker; the lamp in its top right, soft (rubber) */
-    g.setColour(Colour(0x40000000)); g.drawEllipse(c.x - dr + 0.4f, cy - dr + 0.4f, dr * 2 - 0.8f, dr * 2 - 0.8f, 1.0f);
-    g.setColour(Colour(0xfffff4e6).withAlpha(0.10f + 0.07f * rn.next() + 0.1f * lit));
-    g.fillEllipse(c.x - dr * 0.05f, cy - dr * 0.78f, dr * 0.72f, dr * 0.42f);
-    /* worn shine on some (the ones pressed most), a speck of dust on others */
-    if (rn.next() > 0.6f) { g.setColour(Colour(0x18ffffff)); g.fillEllipse(c.x - dr * 0.4f, cy - dr * 0.3f, dr * 0.8f, dr * 0.6f); }
+    /* the roll at the edge: lit top left, shade bottom right; the matte top's texture */
+    {
+        juce::Path e; e.addCentredArc(c.x, cy, dr - 1.0f, dr - 1.0f, 0, -1.9f, 0.3f, true);
+        g.setColour(Colour(0xffffffff).withAlpha(0.10f + 0.05f * lit)); g.strokePath(e, juce::PathStrokeType(1.4f));
+        juce::Path d; d.addCentredArc(c.x, cy, dr - 1.0f, dr - 1.0f, 0, 1.4f, 3.6f, true);
+        g.setColour(Colour(0x50000000)); g.strokePath(d, juce::PathStrokeType(1.6f));
+    }
+    for (int i = 0; i < 10; i++) {
+        float a = rn.next() * 6.28f, d = std::sqrt(rn.next()) * dr * 0.8f;
+        g.setColour(Colour(0x0affffff)); g.fillEllipse(c.x + std::cos(a) * d, cy + std::sin(a) * d, 1.0f, 1.0f);
+    }
+    /* worn: the middle a touch smoother on some, a speck of dust on others */
+    if (rn.next() > 0.6f) { g.setColour(Colour(0x0cffffff)); g.fillEllipse(c.x - dr * 0.35f, cy - dr * 0.3f, dr * 0.7f, dr * 0.55f); }
     if (rn.next() > 0.7f) {
         float a = rn.next() * 6.28f, d = rn.next() * dr * 0.7f;
-        g.setColour(Colour(0x70d8d4cc)); g.fillEllipse(c.x + std::cos(a) * d, cy + std::sin(a) * d, 0.9f, 0.7f);
+        g.setColour(Colour(0x60d8d4cc)); g.fillEllipse(c.x + std::cos(a) * d, cy + std::sin(a) * d, 0.9f, 0.7f);
     }
     if (pilot) {
         /* a 3 mm LED in a black bezel, up and right of the cap: clearly not the button itself */
