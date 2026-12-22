@@ -312,43 +312,108 @@ bool Vfd::refresh()
     return true;
 }
 
+/* (a soft blur: down, Gaussian, back up - light that spreads like light, not drawn rings) */
+static juce::Image bloomOf(const juce::Image &src, int down, float radius)
+{
+    int w = juce::jmax(1, src.getWidth() / down), h = juce::jmax(1, src.getHeight() / down);
+    juce::Image small(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+    { juce::Graphics sg(small); sg.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality); sg.drawImage(src, small.getBounds().toFloat()); }
+    juce::Image out(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+    juce::ImageConvolutionKernel k(juce::jmax(3, (int)std::ceil(radius * 3.0f) | 1));
+    k.createGaussianBlur(radius);
+    k.applyToImage(out, small, small.getBounds());
+    return out;
+}
+
 void Vfd::paint(juce::Graphics &g)
 {
     auto r = getLocalBounds().toFloat();
-    /* behind the glass: dark, a breath of blue */
-    juce::ColourGradient bg(Colour(0xff06070c), r.getX(), r.getY(), Colour(0xff0b0d18), r.getX(), r.getBottom(), false);
+    const float sc = physScale(g);
+    const int W = juce::jmax(1, (int)std::lround(r.getWidth() * sc)), H = juce::jmax(1, (int)std::lround(r.getHeight() * sc));
+    /* behind the glass: the tube's dark, a breath of blue */
+    juce::ColourGradient bg(Colour(0xff05060b), r.getX(), r.getY(), Colour(0xff0a0c17), r.getX(), r.getBottom(), false);
     g.setGradientFill(bg); g.fillRect(r);
     const float padX = r.getWidth() * 0.025f, padY = r.getHeight() * 0.14f;
     const float cw = (r.getWidth() - 2 * padX) / (float)COLS;          /* a character: 5 dots and a gap */
     const float dw = cw / 6.0f, lh = (r.getHeight() - 2 * padY) / 2.0f, dh = lh / 9.0f;
-    const Colour on(0xff9fb2ff), core(0xffe2e8ff), glow(0x2a7c95ff), glow2(0x187c95ff), offc(0x148aa2ff);
-    for (int row = 0; row < 2; row++)
-        for (int col = 0; col < COLS; col++) {
-            /* (before the first refresh the lines are empty: blanks, not whatever lies past their end) */
-            juce::juce_wchar ch = col < shownLines[row].length() ? shownLines[row][col] : (juce::juce_wchar)' ';
-            if (ch < 32 || ch > 126) ch = '?';
-            const uint8_t *bits = F57[ch - 32];
-            float x0 = r.getX() + padX + (float)col * cw, y0 = r.getY() + padY + (float)row * lh + dh * 0.5f;
-            for (int cx = 0; cx < 5; cx++)
-                for (int cy = 0; cy < 8; cy++) {
-                    bool lit = (bits[cx] >> cy) & 1;
-                    float x = x0 + (float)cx * dw, y = y0 + (float)cy * dh;
-                    if (!lit) { if (cy < 7) { g.setColour(offc); g.fillRect(x + dw * 0.15f, y + dh * 0.15f, dw * 0.7f, dh * 0.7f); } continue; }
-                    /* the phosphor: a wide soft glow, a tighter one, the dot, its almost white middle */
-                    g.setColour(glow2); g.fillEllipse(x - dw * 0.8f, y - dh * 0.8f, dw * 2.6f, dh * 2.6f);
-                    g.setColour(glow); g.fillEllipse(x - dw * 0.35f, y - dh * 0.35f, dw * 1.7f, dh * 1.7f);
-                    g.setColour(on); g.fillRoundedRectangle(x + dw * 0.04f, y + dh * 0.04f, dw * 0.92f, dh * 0.92f, dw * 0.35f);
-                    g.setColour(core.withAlpha(0.6f)); g.fillEllipse(x + dw * 0.25f, y + dh * 0.25f, dw * 0.5f, dh * 0.5f);
-                }
+    const Colour on(0xffa8baff), core(0xffeef2ff), offc(0x128aa2ff);
+    /* the lit dots, on their own layer (at the screen's real pixels): from it the glow is made */
+    juce::Image lit(juce::Image::ARGB, W, H, true, juce::SoftwareImageType());
+    {
+        juce::Graphics lg(lit);
+        lg.addTransform(juce::AffineTransform::scale(sc));
+        for (int row = 0; row < 2; row++)
+            for (int col = 0; col < COLS; col++) {
+                /* (before the first refresh the lines are empty: blanks, not whatever lies past their end) */
+                juce::juce_wchar ch = col < shownLines[row].length() ? shownLines[row][col] : (juce::juce_wchar)' ';
+                if (ch < 32 || ch > 126) ch = '?';
+                const uint8_t *bits = F57[ch - 32];
+                float x0 = padX + (float)col * cw, y0 = padY + (float)row * lh + dh * 0.5f;
+                for (int cx = 0; cx < 5; cx++)
+                    for (int cy = 0; cy < 8; cy++) {
+                        float x = x0 + (float)cx * dw, y = y0 + (float)cy * dh;
+                        if (!((bits[cx] >> cy) & 1)) {
+                            /* an unlit dot: the grid shows faintly through the glass */
+                            if (cy < 7) { g.setColour(offc); g.fillRoundedRectangle(r.getX() + x + dw * 0.12f, r.getY() + y + dh * 0.12f, dw * 0.76f, dh * 0.76f, dw * 0.3f); }
+                            continue;
+                        }
+                        lg.setColour(on); lg.fillRoundedRectangle(x + dw * 0.05f, y + dh * 0.05f, dw * 0.9f, dh * 0.9f, dw * 0.38f);
+                        lg.setColour(core.withAlpha(0.55f)); lg.fillEllipse(x + dw * 0.24f, y + dh * 0.24f, dw * 0.52f, dh * 0.52f);
+                    }
+            }
+        if (cursor) {
+            float x = r.getWidth() - padX - cw * 0.9f, y = padY + lh - dh * 1.2f;
+            lg.setColour(on.withAlpha(0.7f)); lg.fillRect(x, y, cw * 0.8f, dh * 0.6f);
         }
-    /* (a menu: the cursor blinks at the end of the line being edited) */
-    if (cursor) {
-        float x = r.getRight() - padX - cw * 0.9f, y = r.getY() + padY + lh - dh * 1.2f;
-        g.setColour(on.withAlpha(0.6f)); g.fillRect(x, y, cw * 0.8f, dh * 0.6f);
     }
-    sn_art::vfdGlass(g, r);
+    /* the phosphor's light: a wide haze and a tight halo (real blurs of the dots), then the dots themselves */
+    auto wide = bloomOf(lit, 4, 4.5f), tight = bloomOf(lit, 2, 2.2f);
+    g.setOpacity(0.85f); g.drawImage(wide, r);
+    g.setOpacity(0.55f); g.drawImage(wide, r);
+    g.setOpacity(0.9f); g.drawImage(tight, r);
+    g.setOpacity(1.0f); g.drawImage(lit, r);
+    /* the glass: a studio lamp's reflection in it (its shade's bright opening, the glow round it, soft as in a
+       photo), the bezel's shadow at the top, a fine edge of light, a few specks; made once per size */
+    if (!glass.isValid() || glassKey != r.getWidth() * 1000.0f + sc) {
+        glassKey = r.getWidth() * 1000.0f + sc;
+        juce::Image raw(juce::Image::ARGB, W, H, true, juce::SoftwareImageType());
+        {
+            juce::Graphics q(raw);
+            q.addTransform(juce::AffineTransform::scale(sc));
+            const float w = r.getWidth(), h = r.getHeight();
+            /* the lamp: an oval opening, brighter at its far rim, a darker inside where the bulb sits */
+            /* (seen at a slant through smoked glass: dim, its top cut off by the bezel, its rim brighter than its middle) */
+            juce::Point<float> lc(w * 0.74f, -h * 0.02f);
+            float lw = w * 0.2f, lhgt = h * 0.5f;
+            juce::ColourGradient rim(Colour(0x10fff4e4), lc.x, lc.y, Colour(0x3afff4e4), lc.x + lw * 0.5f, lc.y, true);
+            q.setGradientFill(rim); q.fillEllipse(lc.x - lw * 0.5f, lc.y - lhgt * 0.5f, lw, lhgt);
+            q.setColour(Colour(0x14fffaf0)); q.fillEllipse(lc.x - lw * 0.75f, lc.y - lhgt * 0.75f, lw * 1.5f, lhgt * 1.5f);
+            /* its shade: a darker cone up and out of the glass */
+            juce::Path shade;
+            shade.startNewSubPath(lc.x - lw * 0.55f, lc.y); shade.lineTo(lc.x - lw * 0.25f, -h * 0.4f);
+            shade.lineTo(lc.x + lw * 0.25f, -h * 0.4f); shade.lineTo(lc.x + lw * 0.55f, lc.y); shade.closeSubPath();
+            q.setColour(Colour(0x18c8d0e0)); q.fillPath(shade);
+            /* the room's light from the left, a broad soft band */
+            juce::ColourGradient band(Colour(0x1effffff), w * 0.05f, 0, Colour(0x00ffffff), w * 0.35f, h, false);
+            q.setGradientFill(band); q.fillRect(0.0f, 0.0f, w * 0.4f, h);
+        }
+        auto soft = bloomOf(raw, 2, 5.0f);
+        glass = juce::Image(juce::Image::ARGB, W, H, true, juce::SoftwareImageType());
+        juce::Graphics q(glass);
+        q.drawImage(soft, glass.getBounds().toFloat());
+        q.addTransform(juce::AffineTransform::scale(sc));
+        const float w = r.getWidth(), h = r.getHeight();
+        juce::ColourGradient bezel(Colour(0x90000000), 0, 0, Colour(0x00000000), 0, h * 0.16f, false);
+        q.setGradientFill(bezel); q.fillRect(0.0f, 0.0f, w, h * 0.16f);
+        juce::Random rn(0x0F0D);
+        for (int k = 0; k < 26; k++) {
+            float x = rn.nextFloat() * w, y = rn.nextFloat() * h;
+            q.setColour(Colour(0xffffffff).withAlpha(0.03f + 0.05f * rn.nextFloat()));
+            q.fillEllipse(x, y, 0.5f + rn.nextFloat(), 0.5f + rn.nextFloat() * 0.6f);
+        }
+    }
+    g.drawImage(glass, r);
     sn_art::glassScratch(g, { r.getX() + r.getWidth() * 0.08f, r.getBottom() - 5 }, { r.getX() + r.getWidth() * 0.31f, r.getY() + 8 }, 0.4f, 0x5A11u);
-    sn_art::glassScratch(g, { r.getX() + r.getWidth() * 0.7f, r.getY() + r.getHeight() * 0.7f }, { r.getX() + r.getWidth() * 0.79f, r.getY() + r.getHeight() * 0.55f }, -0.2f, 0x5A12u);
 }
 
 void Vfd::mouseDown(const juce::MouseEvent &e)

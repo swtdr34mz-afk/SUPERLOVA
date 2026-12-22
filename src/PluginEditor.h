@@ -151,6 +151,7 @@ private:
     Shell &shell;
     juce::String lines[2], shownLines[2];
     bool cursor = false;
+    juce::Image glass; float glassKey = 0;      /* (the glass and the lamp in it: made once per size) */
 };
 
 /* the rack: every part placed twice - where it stands on the rack, where it stands in 4:3 */
