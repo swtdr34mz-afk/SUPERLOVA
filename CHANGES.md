@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->
 
 ## 1.6
 - A completely new look, closer to the original: dark metallic blue with lime names, everything in clear, centred plates, and a display with big characters that really glow
@@ -15,9 +16,6 @@ Discord post follow.
 - One view instead of two: the 4:3 layout is gone, and so are the program keypad and the buttons without a function (vocoder, inputs, power, phones). Programs: click the display, or FIND
 - Menus: press MENU again for the next page, little lights in the display show where you are (the mouse wheel over the display works too)
 - One FM switch for the chosen ring modulator or the noise; the main volume, FADERS and PHONE sit by the name
-
-## Unreleased
-- Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->
 
 ## 1.5
 - The window opens smaller the first time: at most 70 % of the screen, so it fits inside a DAW's own frame; a size you have set yourself stays as it is <!-- no-announce -->
