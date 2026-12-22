@@ -146,7 +146,7 @@ public:
     void mouseDown(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     bool refresh();
-    static constexpr int COLS = 40;
+    static constexpr int COLS = 24;          /* (the Supernova's: big, round characters, not 40 squeezed ones) */
 private:
     Shell &shell;
     juce::String lines[2], shownLines[2];

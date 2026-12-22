@@ -19,7 +19,7 @@ namespace {
 constexpr float PI = 3.14159265f;
 /* the Supernova's dark metallic blue; print in warm white, the titles in its colours; lime the accent (logo, Filter,
    Envelopes, the LFOs, part edit) */
-const Colour C_COAT(0xff28438e), C_INK(0xffe8ecf4), C_RED(0xffff5a45), C_MAG(0xffff5cc0), C_PUR(0xffd08cff),
+const Colour C_COAT(0xff2d4c9c), C_INK(0xffe8ecf4), C_RED(0xffff5a45), C_MAG(0xffff5cc0), C_PUR(0xffd08cff),
     C_TEAL(0xff7fd4ff), C_BLUE(0xffc3e236), C_GREEN(0xffc3e236), C_ORANGE(0xffff9a52), C_LIME(0xffc3e236);
 constexpr float EAR = 92.0f;
 constexpr float KD = 76.0f, KS = 66.0f;          /* the knobs: big, small */
@@ -496,7 +496,7 @@ static juce::Image makeCoat(bool compact, float s, const std::atomic<bool> *abor
     if (compact) prints.push_back({ { 1010, 1240 }, 9.0f, 0.8f, 15 }), prints.push_back({ { 520, 1120 }, 8.5f, 0.3f, 17 });
     else prints.push_back({ { 2790, 760 }, 9.0f, 0.8f, 15 }), prints.push_back({ { 2210, 655 }, 8.5f, 0.3f, 17 });
     int w = (int)(compact ? PanelView::WC : PanelView::W), h = (int)(compact ? PanelView::HC : PanelView::H);
-    return sn_art::paint(w, h, s, C_COAT, 0x5A7u, sn_art::LAMP, wear, prints, abort, 0.9f, 0.95f, part);
+    return sn_art::paint(w, h, s, C_COAT, 0x5A7u, sn_art::LAMP, wear, prints, abort, 0.9f, 0.5f, part);
 }
 
 void PanelView::composeFace(float s)
@@ -567,7 +567,7 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
     for (auto &f : frames) {
         auto r = f.r.at(k);
         if (f.kind == 1) {
-            g.setColour(Colour(0x26000818)); g.fillRect(r.reduced(2.0f));
+            g.setColour(Colour(0x1a9ab4ff)); g.fillRect(r.reduced(2.0f));
         } else if (f.kind == 2) {
             sn_art::recess(g, r, 4.0f, 5.0f);
             g.setColour(Colour(0xff050507)); g.fillRoundedRectangle(r, 4.0f);
@@ -578,7 +578,7 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
         if (f.kind == 2) continue;
         auto r = f.r.at(k);
         g.setColour(Colour(0xe0060914));
-        g.drawRect(r, f.kind == 3 ? 4.0f : 3.2f);
+        g.drawRect(r, f.kind == 3 ? 3.0f : 2.2f);
         g.setColour(Colour(0x18c8d8ff)); g.drawLine(r.getX() + 3, r.getBottom() + 1.8f, r.getRight() - 3, r.getBottom() + 1.8f, 0.6f);
     }
     for (auto &l : lines) { g.setColour(l.c); g.drawLine(l.l.at(k), l.w); }

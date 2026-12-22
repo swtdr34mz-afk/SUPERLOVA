@@ -340,8 +340,8 @@ void Vfd::paint(juce::Graphics &g)
                     /* the phosphor: a wide soft glow, a tighter one, the dot, its almost white middle */
                     g.setColour(glow2); g.fillEllipse(x - dw * 0.8f, y - dh * 0.8f, dw * 2.6f, dh * 2.6f);
                     g.setColour(glow); g.fillEllipse(x - dw * 0.35f, y - dh * 0.35f, dw * 1.7f, dh * 1.7f);
-                    g.setColour(on); g.fillRoundedRectangle(x + dw * 0.1f, y + dh * 0.1f, dw * 0.8f, dh * 0.8f, dw * 0.2f);
-                    g.setColour(core.withAlpha(0.7f)); g.fillEllipse(x + dw * 0.3f, y + dh * 0.3f, dw * 0.4f, dh * 0.4f);
+                    g.setColour(on); g.fillRoundedRectangle(x + dw * 0.04f, y + dh * 0.04f, dw * 0.92f, dh * 0.92f, dw * 0.35f);
+                    g.setColour(core.withAlpha(0.6f)); g.fillEllipse(x + dw * 0.25f, y + dh * 0.25f, dw * 0.5f, dh * 0.5f);
                 }
         }
     /* (a menu: the cursor blinks at the end of the line being edited) */
