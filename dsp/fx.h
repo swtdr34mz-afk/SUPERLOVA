@@ -20,7 +20,7 @@ typedef struct {
     float ap_z[2][6]; float rot_horn, rot_drum, rot_hs, rot_ds, rot_xl[2];
     float cho_mix;
     /* delay */
-    float *dly[2]; int dlyn, dlyw; float dly_lp[2], dly_t[2], dly_mix;
+    float *dly[2]; int dlyn, dlyw; float dly_lp[2], dly_t[2], dly_dip[2], dly_mix;
     /* reverb */
     float *pre; int pren, prew;
     float *er; int ern, erw;

@@ -8,6 +8,9 @@ The newest first. Pull requests put their notes under "## Unreleased
 - Menus: press MENU again for the next page, little lights in the display show where you are (the mouse wheel over the display works too)
 - One FM switch for the chosen ring modulator or the noise; the main volume, FADERS and PHONE sit by the name
 
+## Unreleased
+- Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->
+
 ## 1.5
 - The window opens smaller the first time: at most 70 % of the screen, so it fits inside a DAW's own frame; a size you have set yourself stays as it is <!-- no-announce -->
 
