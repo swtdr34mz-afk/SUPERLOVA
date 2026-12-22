@@ -1,6 +1,12 @@
 # Changes
 
-The newest first. Pull requests put their notes under "## Unreleased
+The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
+Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
+post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
+raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
+Discord post follow.
+
+## Unreleased
 - A completely new look, closer to the original: dark metallic blue with lime names, everything in clear, centred plates, and a display with big characters that really glow
 - Knobs, buttons and fader caps are rendered from their real shape and lit by one lamp; the buttons glow from inside
 - The fader page got the same treatment: new fader caps, slots with depth, the same plates and print as the panel
