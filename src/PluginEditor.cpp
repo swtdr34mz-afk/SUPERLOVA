@@ -150,13 +150,16 @@ void Knob::paint(juce::Graphics &g)
     float ox = ((float)getWidth() - size) * 0.5f, oy = ((float)getHeight() - size) * 0.5f;
     g.drawImage(img, juce::Rectangle<float>(ox, oy, size, size));
     /* the line: from near the middle to the edge of its top, white (a little worn) */
-    float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f, T = diameter * 0.5f * 0.8f;
+    float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f, T = diameter * 0.5f * 0.66f;
     float a = (-0.75f + 1.5f * norm()) * PI;
     float sx = std::sin(a), syy = -std::cos(a);
     g.setColour(Colour(0x60000000));
     g.drawLine(c + sx * T * 0.28f + 0.6f, cy + syy * T * 0.28f + 0.8f, c + sx * T * 0.94f + 0.6f, cy + syy * T * 0.94f + 0.8f, 3.2f);
     g.setColour(Colour(0xffefeee8));
     g.drawLine(c + sx * T * 0.28f, cy + syy * T * 0.28f, c + sx * T * 0.94f, cy + syy * T * 0.94f, 2.6f);
+    /* (on, down to the skirt's edge: the Supernova's line runs over the ribs too) */
+    g.setColour(Colour(0xd0e8e6de));
+    g.drawLine(c + sx * T * 1.08f, cy + syy * T * 1.08f, c + sx * T * 1.44f, cy + syy * T * 1.44f, 1.8f);
 }
 void Knob::mouseDown(const juce::MouseEvent &e)
 {
@@ -321,7 +324,7 @@ void Vfd::paint(juce::Graphics &g)
     const float padX = r.getWidth() * 0.025f, padY = r.getHeight() * 0.14f;
     const float cw = (r.getWidth() - 2 * padX) / (float)COLS;          /* a character: 5 dots and a gap */
     const float dw = cw / 6.0f, lh = (r.getHeight() - 2 * padY) / 2.0f, dh = lh / 9.0f;
-    const Colour on(0xff8aa2ff), glow(0x407c95ff), offc(0x0e8aa2ff);
+    const Colour on(0xff9fb2ff), core(0xffe2e8ff), glow(0x2a7c95ff), glow2(0x187c95ff), offc(0x148aa2ff);
     for (int row = 0; row < 2; row++)
         for (int col = 0; col < COLS; col++) {
             /* (before the first refresh the lines are empty: blanks, not whatever lies past their end) */
@@ -334,8 +337,11 @@ void Vfd::paint(juce::Graphics &g)
                     bool lit = (bits[cx] >> cy) & 1;
                     float x = x0 + (float)cx * dw, y = y0 + (float)cy * dh;
                     if (!lit) { if (cy < 7) { g.setColour(offc); g.fillRect(x + dw * 0.15f, y + dh * 0.15f, dw * 0.7f, dh * 0.7f); } continue; }
+                    /* the phosphor: a wide soft glow, a tighter one, the dot, its almost white middle */
+                    g.setColour(glow2); g.fillEllipse(x - dw * 0.8f, y - dh * 0.8f, dw * 2.6f, dh * 2.6f);
                     g.setColour(glow); g.fillEllipse(x - dw * 0.35f, y - dh * 0.35f, dw * 1.7f, dh * 1.7f);
                     g.setColour(on); g.fillRoundedRectangle(x + dw * 0.1f, y + dh * 0.1f, dw * 0.8f, dh * 0.8f, dw * 0.2f);
+                    g.setColour(core.withAlpha(0.7f)); g.fillEllipse(x + dw * 0.3f, y + dh * 0.3f, dw * 0.4f, dh * 0.4f);
                 }
         }
     /* (a menu: the cursor blinks at the end of the line being edited) */
