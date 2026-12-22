@@ -775,10 +775,12 @@ void SnEditor::fitLayout()
 {
     const bool compact = false;
     const float W = (float)shell.layoutW(), H = (float)shell.layoutH();
-    float s = juce::jlimit(0.3f, compact ? 1.0f : 1.2f, compact ? proc.uiScaleCompact.load() : proc.uiScale.load());
+    const float kept = compact ? proc.uiScaleCompact.load() : proc.uiScale.load();
+    const bool first = kept <= 0.0f;                   /* (never set: 70 % of the screen at most, a DAW puts its own frame round it) */
+    float s = first ? 1.0f : juce::jlimit(0.3f, compact ? 1.0f : 1.2f, kept);
     /* (never bigger than the screen) */
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
-        s = juce::jmin(s, (float)d->userArea.getHeight() * 0.9f / H, (float)d->userArea.getWidth() * 0.95f / W);
+        s = juce::jmin(s, (float)d->userArea.getHeight() * (first ? 0.7f : 0.9f) / H, (float)d->userArea.getWidth() * (first ? 0.7f : 0.95f) / W);
     s = juce::jmax(0.25f, s);
     ready = false;
     getConstrainer()->setFixedAspectRatio((double)W / H);

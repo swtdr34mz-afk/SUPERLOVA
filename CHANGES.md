@@ -15,6 +15,9 @@ Discord post follow.
 - The lights on the fader page no longer have a square glow
 - The program keypad, the vocoder, the page buttons, power, phones and inputs are gone: programs from the display (right click / find), everything else where it was
 
+## 1.5
+- The window opens smaller the first time: at most 70 % of the screen, so it fits inside a DAW's own frame; a size you have set yourself stays as it is <!-- no-announce -->
+
 ## 1.4
 - MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->
 - Fix: a knob turned with the mouse wheel just before the window closes no longer loses its automation in the DAW <!-- no-announce -->
