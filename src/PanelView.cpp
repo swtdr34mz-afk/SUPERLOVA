@@ -158,6 +158,10 @@ void PanelView::build()
        shaping last (tune, envelopes, effects). A plate is placed once; `at` moves it for 4:3. */
     auto at = [this](float xw, float yw, float xc, float yc) { off = { xc - xw, yc - yw }; return juce::Point<float>(xw, yw); };
     const float RH = 330.0f;                              /* a row's height */
+    /* Every group is centred in its plate from what really shows: a button is its cap (17 up) and its name (42 down),
+       a knob its dots (54 up for the big one, 49 for the small) and its name (69 / 64 down). So in a plate 330 high
+       (centre 165): 3 rows of buttons 85 apart start at 67.5, 2 rows 110 apart at 97.5; 2 rows of knobs 130 apart at
+       92.5 (big and small alike). */
 
     /* ---------------------------------------------------------------- the programmer: name, display, data, volume */
     {
@@ -165,15 +169,15 @@ void PanelView::build()
         float x = o.x, y = o.y;
         plate({ x, y, 800, RH }, "Program", C_TEAL);
         addAndMakeVisible(vfd);
-        place(&vfd, { (int)(x + 45), (int)(y + 62), 580, 150 });
-        frames.push_back({ { { x + 35, y + 52, 600, 170 }, { x + 35 + off.x, y + 52 + off.y, 600, 170 } }, 2 });
+        place(&vfd, { (int)(x + 45), (int)(y + 47), 580, 150 });
+        frames.push_back({ { { x + 35, y + 37, 600, 170 }, { x + 35 + off.x, y + 37 + off.y, 600, 170 } }, 2 });
         auto *up = new DataKnob(S, 0, 64), *dn = new DataKnob(S, 1, 64);
         owned.emplace_back(up); owned.emplace_back(dn);
         addAndMakeVisible(up); addAndMakeVisible(dn);
-        place(up, { (int)(x + 718 - 47), (int)(y + 92 - 47), 94, 94 });
-        place(dn, { (int)(x + 718 - 47), (int)(y + 228 - 47), 94, 94 });
-        text(x + 718, y + 155, "data", 16.0f, C_INK);
-        text(x + 718, y + 291, "value", 16.0f, C_INK);
+        place(up, { (int)(x + 718 - 47), (int)(y + 90 - 47), 94, 94 });
+        place(dn, { (int)(x + 718 - 47), (int)(y + 215 - 47), 94, 94 });
+        text(x + 718, y + 146, "data", 16.0f, C_INK);
+        text(x + 718, y + 271, "value", 16.0f, C_INK);
         const char *names[5] = { "prog", "find", "global", "compare", "write" };
         for (int k = 0; k < 5; k++) {
             std::function<void()> f;
@@ -185,54 +189,54 @@ void PanelView::build()
             case 3: f = [&S, &P] { P.toggleCompare(); S.closeMenu(); S.lastTouched = -1; }; l = [&P] { return P.comparing ? 1.0f : 0.0f; }; break;
             default: f = [&S] { S.startWrite(); }; break;
             }
-            button(names[k], x + 115 + (float)k * 110, y + 268, names[k], f, l);
+            button(names[k], x + 115 + (float)k * 110, y + 252, names[k], f, l);
         }
     }
     /* ---------------------------------------------------------------- the arpeggiator */
     {
         auto o = at(X0 + 816, Y1, X0 + 816, Y1);
         float x = o.x, y = o.y;
-        plate({ x, y, 480, RH }, "Arpeggiator", C_MAG);
-        button("arp menu", x + 60, y + 110, "menu", menuBtn(M_ARP), isMenu(M_ARP));
-        button("arp on", x + 150, y + 110, "on/off", toggle(P_ARP_ON), onoff(P_ARP_ON))->param = [] { return P_ARP_ON; };
-        button("arp latch", x + 240, y + 110, "latch", toggle(P_ARP_LATCH), onoff(P_ARP_LATCH));
-        button("arp mute", x + 105, y + 230, "mute", toggle(P_ARP_MUTE), onoff(P_ARP_MUTE));
-        button("arp keysync", x + 195, y + 230, "key sync", toggle(P_ARP_KEYSYNC), onoff(P_ARP_KEYSYNC));
-        knob([] { return P_ARP_SPEED; }, "speed", x + 375, y + 105, KD, C_MAG);
-        knob([] { return P_ARP_GATE; }, "gate time", x + 375, y + 235, KD, C_MAG);
+        plate({ x, y, 500, RH }, "Arpeggiator", C_MAG);
+        button("arp menu", x + 80, y + 97.5f, "menu", menuBtn(M_ARP), isMenu(M_ARP));
+        button("arp on", x + 170, y + 97.5f, "on/off", toggle(P_ARP_ON), onoff(P_ARP_ON))->param = [] { return P_ARP_ON; };
+        button("arp latch", x + 260, y + 97.5f, "latch", toggle(P_ARP_LATCH), onoff(P_ARP_LATCH));
+        button("arp mute", x + 125, y + 207.5f, "mute", toggle(P_ARP_MUTE), onoff(P_ARP_MUTE));
+        button("arp keysync", x + 215, y + 207.5f, "key sync", toggle(P_ARP_KEYSYNC), onoff(P_ARP_KEYSYNC));
+        knob([] { return P_ARP_SPEED; }, "speed", x + 410, y + 92.5f, KD, C_MAG);
+        knob([] { return P_ARP_GATE; }, "gate time", x + 410, y + 222.5f, KD, C_MAG);
     }
     /* ---------------------------------------------------------------- part edit */
     {
-        auto o = at(X0 + 1312, Y1, X0 + 1312, Y1);
+        auto o = at(X0 + 1332, Y1, X0 + 1332, Y1);
         float x = o.x, y = o.y;
-        plate({ x, y, 330, RH }, "Part Edit", C_TEAL);
+        plate({ x, y, 340, RH }, "Part Edit", C_TEAL);
         const char *names[6] = { "tune", "velocity", "output", "midi", "polyphony", "range" };
         const Menu ms[6] = { M_TUNE, M_VEL, M_OUTPUT, M_MIDI, M_POLY, M_RANGE };
         for (int k = 0; k < 6; k++)
-            button(names[k], x + 65 + (float)(k % 3) * 100, y + 105 + (float)(k / 3) * 120, names[k], menuBtn(ms[k]), isMenu(ms[k]));
+            button(names[k], x + 70 + (float)(k % 3) * 100, y + 97.5f + (float)(k / 3) * 110, names[k], menuBtn(ms[k]), isMenu(ms[k]));
     }
     /* ---------------------------------------------------------------- the LFOs */
     {
-        auto o = at(X0 + 1658, Y1, X0 + 1172, Y2);
+        auto o = at(X0 + 1688, Y1, X0 + 1232, Y2);
         float x = o.x, y = o.y;
-        plate({ x, y, 550, RH }, "LFOs", C_LIME);
-        button("lfo menu", x + 103, y + 95, "menu", menuBtn(M_LFO), isMenu(M_LFO));
-        button("lfo1", x + 183, y + 95, "lfo 1", [&S] { S.lfoSel = 0; S.sayEditing("LFO 1"); }, [&S] { return S.lfoSel == 0 ? 1.0f : 0.0f; });
-        button("lfo2", x + 263, y + 95, "lfo 2", [&S] { S.lfoSel = 1; S.sayEditing("LFO 2"); }, [&S] { return S.lfoSel == 1 ? 1.0f : 0.0f; });
+        plate({ x, y, 640, RH }, "LFOs", C_LIME);
+        button("lfo menu", x + 149.5f, y + 67.5f, "menu", menuBtn(M_LFO), isMenu(M_LFO));
+        button("lfo1", x + 234.5f, y + 67.5f, "lfo 1", [&S] { S.lfoSel = 0; S.sayEditing("LFO 1"); }, [&S] { return S.lfoSel == 0 ? 1.0f : 0.0f; });
+        button("lfo2", x + 319.5f, y + 67.5f, "lfo 2", [&S] { S.lfoSel = 1; S.sayEditing("LFO 2"); }, [&S] { return S.lfoSel == 1 ? 1.0f : 0.0f; });
         const char *w[4] = { "square", "saw", "tri", "s/h" };
         for (int k = 0; k < 4; k++)
-            button(juce::String("lfo ") + w[k], x + 63 + (float)k * 80, y + 180, w[k], [&S, &P, k] {
+            button(juce::String("lfo ") + w[k], x + 107 + (float)k * 85, y + 152.5f, w[k], [&S, &P, k] {
                 int p = P_LFO(S.lfoSel, LP_WAVE);
                 auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, (float)k); swtd::gestureEnd(par); S.touched(p);
             }, [&S, &P, k] { return (int)std::lround(P.value(P_LFO(S.lfoSel, LP_WAVE))) == k ? 1.0f : 0.0f; });
         const char *rg[3] = { "slow", "normal", "fast" };
         for (int k = 0; k < 3; k++)
-            button(juce::String("lfo ") + rg[k], x + 103 + (float)k * 80, y + 265, rg[k], [&S, &P, k] {
+            button(juce::String("lfo ") + rg[k], x + 149.5f + (float)k * 85, y + 237.5f, rg[k], [&S, &P, k] {
                 int p = P_LFO(S.lfoSel, LP_RANGE);
                 auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, (float)k); swtd::gestureEnd(par); S.touched(p);
             }, [&S, &P, k] { return (int)std::lround(P.value(P_LFO(S.lfoSel, LP_RANGE))) == k ? 1.0f : 0.0f; });
-        knob([&S] { return P_LFO(S.lfoSel, LP_SPEED); }, "speed", x + 445, y + 105, KD, C_LIME);
-        knob([&S] { return P_LFO(S.lfoSel, LP_DELAY); }, "delay", x + 445, y + 235, KD, C_LIME);
+        knob([&S] { return P_LFO(S.lfoSel, LP_SPEED); }, "speed", x + 522, y + 92.5f, KD, C_LIME);
+        knob([&S] { return P_LFO(S.lfoSel, LP_DELAY); }, "delay", x + 522, y + 222.5f, KD, C_LIME);
     }
 
     /* ---------------------------------------------------------------- the oscillators */
@@ -240,22 +244,22 @@ void PanelView::build()
         auto o = at(X0, Y2, X0, Y2);
         float x = o.x, y = o.y;
         plate({ x, y, 640, RH }, "Oscillators", C_RED);
-        button("osc menu", x + 95, y + 95, "menu", menuBtn(M_OSC), isMenu(M_OSC));
-        button("solo", x + 185, y + 95, "solo", [&S, &P] {
+        button("osc menu", x + 75, y + 67.5f, "menu", menuBtn(M_OSC), isMenu(M_OSC));
+        button("solo", x + 160, y + 67.5f, "solo", [&S, &P] {
             int now = P.solo.load();
             P.solo.store(now == S.oscSel ? -1 : S.oscSel);
             S.say(P.solo.load() < 0 ? "Solo off" : "Solo on", P.solo.load() < 0 ? juce::String() : "only the chosen source is heard");
         }, [&P] { return P.solo.load() >= 0 ? 1.0f : 0.0f; });
-        button("copy", x + 275, y + 95, "copy", [&S] {
+        button("copy", x + 245, y + 67.5f, "copy", [&S] {
             if (S.oscSel >= 3) { S.say("Copy", "only an oscillator can be copied"); return; }
             S.copying = !S.copying;
             if (S.copying) S.say("Copy oscillator " + juce::String(S.oscSel + 1), "To ?");
         }, [&S] { return S.copying ? 1.0f : 0.0f; });
-        button("unison", x + 455, y + 95, "unison", toggle(P_UNISON), onoff(P_UNISON));
+        button("unison", x + 480, y + 67.5f, "unison", toggle(P_UNISON), onoff(P_UNISON));
         const char *src[6] = { "osc 1", "osc 2", "osc 3", "1*3", "2*3", "noise" };
         for (int k = 0; k < 6; k++) {
-            float bx = x + 95 + (float)k * 90;
-            button(src[k], bx, y + 180, src[k], [&S, &P, k] {
+            float bx = k < 3 ? x + 75 + (float)k * 85 : x + 395 + (float)(k - 3) * 85;
+            button(src[k], bx, y + 152.5f, src[k], [&S, &P, k] {
                 if (S.copying && k < 3) {
                     S.copying = false;
                     if (k != S.oscSel) { P.copyOsc(S.oscSel, k); S.say("Oscillator " + juce::String(S.oscSel + 1) + " copied", "To oscillator " + juce::String(k + 1)); }
@@ -280,26 +284,31 @@ void PanelView::build()
             };
         };
         auto waveLit = [&S, &P](int w) { return [&S, &P, w] { return S.oscSel < 3 && (int)std::lround(P.value(P_OSC(S.oscSel, OP_WAVE))) == w ? 1.0f : 0.0f; }; };
-        button("square", x + 95, y + 265, "square", wave(WAVE_SQUARE), waveLit(WAVE_SQUARE));
-        button("saw", x + 185, y + 265, "saw", wave(WAVE_SAW), waveLit(WAVE_SAW));
-        button("special", x + 275, y + 265, "special", [&S] { S.say("Special waveforms", "audio inputs: a later version"); }, [] { return 0.0f; });
-        const int fm[3] = { P_RING(0, RP_FM), P_RING(1, RP_FM), P_NOISE(NP_FM) };
-        for (int k = 0; k < 3; k++) button("fm " + juce::String(k), x + 365 + (float)k * 90, y + 265, "fm", toggle(fm[k]), onoff(fm[k]))->param = [p = fm[k]] { return p; };
-        juce::Line<float> l(x + 320, y + 60, x + 320, y + 312);
+        button("square", x + 75, y + 237.5f, "square", wave(WAVE_SQUARE), waveLit(WAVE_SQUARE));
+        button("saw", x + 160, y + 237.5f, "saw", wave(WAVE_SAW), waveLit(WAVE_SAW));
+        button("special", x + 245, y + 237.5f, "special", [&S] { S.say("Special waveforms", "audio inputs: a later version"); }, [] { return 0.0f; });
+        /* one FM switch, for the chosen ring modulator or the noise (the waves are the chosen oscillator's the same way) */
+        auto fmOf = [&S] { return S.oscSel == 3 ? P_RING(0, RP_FM) : S.oscSel == 4 ? P_RING(1, RP_FM) : S.oscSel == 5 ? P_NOISE(NP_FM) : -1; };
+        button("fm", x + 480, y + 237.5f, "fm", [&S, &P, fmOf] {
+            int p = fmOf();
+            if (p < 0) { S.say("Not Available", "FM is the ring modulators' and the noise's: choose one"); return; }
+            auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); swtd::gestureEnd(par); S.touched(p);
+        }, [&P, fmOf] { int p = fmOf(); return p >= 0 && P.value(p) > 0.5f ? 1.0f : 0.0f; })->param = fmOf;
+        juce::Line<float> l(x + 320, y + 40, x + 320, y + 290);
         lines.push_back({ { l, { l.getStart() + off, l.getEnd() + off } }, 1.6f, Colour(0x90080c1c) });
     }
     /* ---------------------------------------------------------------- the oscillators' matrix */
     {
         auto o = at(X0 + 656, Y2, X0 + 656, Y2);
         float x = o.x, y = o.y;
-        plate({ x, y, 500, RH }, "Modulation", C_RED);
-        text(x + 30, y + 58, "destination", 15.0f, C_RED, 0);
-        text(x + 30, y + 178, "source", 15.0f, C_RED, 0);
+        plate({ x, y, 560, RH }, "Modulation", C_RED);
+        text(x + 30, y + 72, "destination", 15.0f, C_RED, 0);
+        text(x + 30, y + 192, "source", 15.0f, C_RED, 0);
         const char *dst[5] = { "mix", "pitch", "width", "sync", "hardness" };
         const char *src[5] = { "lfo 1", "lfo 2", "env 2", "env 3", "wheel" };
         for (int k = 0; k < 5; k++) {
-            float bx = x + 55 + (float)k * 72;
-            button(juce::String("dst ") + dst[k], bx, y + 100, dst[k], [&S, k] { S.oscDst = k; S.sayEditing(); }, [&S, &P, k] {
+            float bx = x + 68.5f + (float)k * 72;
+            button(juce::String("dst ") + dst[k], bx, y + 112.5f, dst[k], [&S, k] { S.oscDst = k; S.sayEditing(); }, [&S, &P, k] {
                 bool used = false;
                 int sd = S.oscDst, ss = S.oscSrc; S.oscDst = k;
                 for (int q = 0; q < 5 && !used; q++) { S.oscSrc = q; int t = S.modTarget(); used = t >= 0 && sn_u127(P.value(t)) != 64; }
@@ -307,26 +316,26 @@ void PanelView::build()
                 bool sel = S.oscDst == k;
                 return used ? (sel ? 3.0f : -1.0f) : (sel ? 1.0f : 0.0f);
             });
-            button(juce::String("src ") + src[k], bx, y + 220, src[k], [&S, k] { S.oscSrc = k; S.sayEditing(); }, [&S, &P, k] {
+            button(juce::String("src ") + src[k], bx, y + 232.5f, src[k], [&S, k] { S.oscSrc = k; S.sayEditing(); }, [&S, &P, k] {
                 int save = S.oscSrc; S.oscSrc = k; int t = S.modTarget(); S.oscSrc = save;
                 bool used = t >= 0 && sn_u127(P.value(t)) != 64, sel = S.oscSrc == k;
                 return used ? (sel ? 3.0f : -1.0f) : (sel ? 1.0f : 0.0f);
             });
         }
-        knob([&S] { return S.levelTarget(); }, "level", x + 430, y + 110, KS, C_RED)->onDead = [&S] { S.say("Not Available", {}); };
-        knob([&S] { return S.modTarget(); }, "mod", x + 430, y + 240, KS, C_RED, true)->onDead = [&S] { S.say("Not Available", {}); };
+        knob([&S] { return S.levelTarget(); }, "level", x + 486.5f, y + 92.5f, KS, C_RED)->onDead = [&S] { S.say("Not Available", {}); };
+        knob([&S] { return S.modTarget(); }, "mod", x + 486.5f, y + 222.5f, KS, C_RED, true)->onDead = [&S] { S.say("Not Available", {}); };
     }
     /* ---------------------------------------------------------------- the filter */
     {
-        auto o = at(X0 + 1172, Y2, X0, Y3);
+        auto o = at(X0 + 1232, Y2, X0, Y3);
         float x = o.x, y = o.y;
-        plate({ x, y, 580, RH }, "Filter", C_TEAL);
-        button("filter menu", x + 60, y + 125, "menu", menuBtn(M_FILTER), isMenu(M_FILTER));
+        plate({ x, y, 660, RH }, "Filter", C_TEAL);
+        button("filter menu", x + 75, y + 97.5f, "menu", menuBtn(M_FILTER), isMenu(M_FILTER));
         const char *sl[3] = { "12dB", "18dB", "24dB" };
         for (int k = 0; k < 3; k++)
-            button(sl[k], x + 135 + (float)k * 75, y + 125, sl[k], setTo(P_FILT(FP_SLOPE), (float)k), [&P, k] {
+            button(sl[k], x + 150 + (float)k * 75, y + 97.5f, sl[k], setTo(P_FILT(FP_SLOPE), (float)k), [&P, k] {
                 return P.value(P_FILT(FP_SPECIAL)) < 0.5f && (int)std::lround(P.value(P_FILT(FP_SLOPE))) == k ? 1.0f : 0.0f; });
-        button("special", x + 60, y + 225, "special", [&S, &P] {
+        button("special", x + 75, y + 207.5f, "special", [&S, &P] {
             int p = P_FILT(FP_SPECIAL);
             auto *par = P.param(p);
             bool on = P.value(p) > 0.5f;
@@ -337,7 +346,7 @@ void PanelView::build()
         texts.back().c = C_TEAL;
         const char *ty[3] = { "low", "band", "high" };
         for (int k = 0; k < 3; k++)
-            button(ty[k], x + 135 + (float)k * 75, y + 225, ty[k], [&S, &P, k] {
+            button(ty[k], x + 150 + (float)k * 75, y + 207.5f, ty[k], [&S, &P, k] {
                 auto *a = P.param(P_FILT(FP_TYPE)), *b = P.param(P_FILT(FP_SPECIAL));
                 swtd::gestureBegin(a); swtd::gestureBegin(b);
                 P.setValue(P_FILT(FP_TYPE), (float)k); P.setValue(P_FILT(FP_SPECIAL), 0.0f);
@@ -345,94 +354,96 @@ void PanelView::build()
                 S.touched(P_FILT(FP_TYPE));
                 if (S.menu == M_SPECIAL) S.closeMenu();
             }, [&P, k] { return P.value(P_FILT(FP_SPECIAL)) < 0.5f && (int)std::lround(P.value(P_FILT(FP_TYPE))) == k ? 1.0f : 0.0f; });
-        knob([] { return P_FILT(FP_FREQ); }, "frequency", x + 405, y + 100, KD, C_TEAL);
-        knob([] { return P_FILT(FP_RES); }, "resonance", x + 510, y + 100, KD, C_TEAL);
-        knob([] { return P_FILT(FP_DRIVE); }, "overdrive", x + 405, y + 232, KD, C_TEAL);
-        knob([] { return P_FILT(FP_QNORM); }, "Q norm", x + 510, y + 232, KD, C_TEAL);
+        knob([] { return P_FILT(FP_FREQ); }, "frequency", x + 450, y + 92.5f, KD, C_TEAL);
+        knob([] { return P_FILT(FP_RES); }, "resonance", x + 575, y + 92.5f, KD, C_TEAL);
+        knob([] { return P_FILT(FP_DRIVE); }, "overdrive", x + 450, y + 222.5f, KD, C_TEAL);
+        knob([] { return P_FILT(FP_QNORM); }, "Q norm", x + 575, y + 222.5f, KD, C_TEAL);
     }
     /* ---------------------------------------------------------------- the filter's modulation */
     {
-        auto o = at(X0 + 1768, Y2, X0 + 596, Y3);
+        auto o = at(X0 + 1908, Y2, X0 + 676, Y3);
         float x = o.x, y = o.y;
-        plate({ x, y, 440, RH }, "Modulation", C_TEAL);
-        text(x + 30, y + 58, "source", 15.0f, C_TEAL, 0);
+        plate({ x, y, 420, RH }, "Modulation", C_TEAL);
+        text(x + 30, y + 54, "source", 15.0f, C_TEAL, 0);
         const char *src[5] = { "lfo 1", "lfo 2", "env 2", "env 3", "wheel" };
         for (int k = 0; k < 5; k++)
-            button(juce::String("fsrc ") + src[k], x + 60 + (float)k * 80, y + 100, src[k], [&S, k] { S.filtSrc = k; static const char *const N[5] = { "LFO 1", "LFO 2", "ENV 2", "ENV 3", "wheel" }; S.sayEditing(juce::String("Filter mod depth from ") + N[k]); }, [&S, &P, k] {
+            button(juce::String("fsrc ") + src[k], x + 66 + (float)k * 72, y + 94, src[k], [&S, k] { S.filtSrc = k; static const char *const N[5] = { "LFO 1", "LFO 2", "ENV 2", "ENV 3", "wheel" }; S.sayEditing(juce::String("Filter mod depth from ") + N[k]); }, [&S, &P, k] {
                 bool used = sn_u127(P.value(P_FILT(FP_MOD_FREQ + k))) != 64 || sn_u127(P.value(P_FILT(FP_MOD_RES + k))) != 64, sel = S.filtSrc == k;
                 return used ? (sel ? 3.0f : -1.0f) : (sel ? 1.0f : 0.0f);
             });
-        knob([&S] { return P_FILT(FP_MOD_FREQ + S.filtSrc); }, "freq", x + 160, y + 225, KD, C_TEAL, true);
-        knob([&S] { return P_FILT(FP_MOD_RES + S.filtSrc); }, "reso/width", x + 280, y + 225, KD, C_TEAL, true);
+        knob([&S] { return P_FILT(FP_MOD_FREQ + S.filtSrc); }, "freq", x + 150, y + 219, KD, C_TEAL, true);
+        knob([&S] { return P_FILT(FP_MOD_RES + S.filtSrc); }, "reso/width", x + 270, y + 219, KD, C_TEAL, true);
     }
 
     /* ---------------------------------------------------------------- tune, voice control */
     {
-        auto o = at(X0, Y3, X0 + 1052, Y3);
+        auto o = at(X0, Y3, X0, Y4);
         float x = o.x, y = o.y;
         plate({ x, y, 330, RH }, "Tune / Voice", C_RED);
-        knob([&S] { return S.oscSel < 3 ? P_OSC(S.oscSel, OP_SEMI) : -1; }, "oct / semi", x + 65, y + 130, KD, C_RED, true)->onDead =
+        knob([&S] { return S.oscSel < 3 ? P_OSC(S.oscSel, OP_SEMI) : -1; }, "oct / semi", x + 65, y + 103.5f, KD, C_RED, true)->onDead =
             [&S] { S.say("Not Available", "the ring modulators and the noise have no pitch of their own"); };
-        knob([&S] { return S.oscSel < 3 ? P_OSC(S.oscSel, OP_CENTS) : -1; }, "cents", x + 165, y + 130, KD, C_RED, true)->onDead =
+        knob([&S] { return S.oscSel < 3 ? P_OSC(S.oscSel, OP_CENTS) : -1; }, "cents", x + 165, y + 103.5f, KD, C_RED, true)->onDead =
             [&S] { S.say("Not Available", "the ring modulators and the noise have no pitch of their own"); };
-        knob([] { return P_PORTA; }, "portamento", x + 265, y + 130, KD, C_RED);
-        button("voice menu", x + 165, y + 262, "voice menu", menuBtn(M_VOICE), isMenu(M_VOICE));
+        knob([] { return P_PORTA; }, "portamento", x + 265, y + 103.5f, KD, C_RED);
+        button("voice menu", x + 165, y + 238.5f, "voice menu", menuBtn(M_VOICE), isMenu(M_VOICE));
     }
     /* ---------------------------------------------------------------- the envelopes */
     {
-        auto o = at(X0 + 346, Y3, X0, Y4);
+        auto o = at(X0 + 346, Y3, X0 + 346, Y4);
         float x = o.x, y = o.y;
         plate({ x, y, 760, RH }, "Envelopes", C_LIME);
-        button("env menu", x + 160, y + 85, "menu", menuBtn(M_ENV), isMenu(M_ENV));
+        button("env menu", x + 160, y + 79, "menu", menuBtn(M_ENV), isMenu(M_ENV));
         const char *en[3] = { "env 1 (amp)", "env 2", "env 3" };
         for (int k = 0; k < 3; k++)
-            button(en[k], x + 270 + (float)k * 110, y + 85, en[k], [&S, k] { S.envSel = k; if (S.menu == M_ENV) S.page = 0; },
+            button(en[k], x + 270 + (float)k * 110, y + 79, en[k], [&S, k] { S.envSel = k; if (S.menu == M_ENV) S.page = 0; },
                    [&S, k] { return S.envSel == k ? 1.0f : 0.0f; });
-        button("env trigger", x + 600, y + 85, "multi trig", [&S, &P] {
+        button("env trigger", x + 600, y + 79, "multi trig", [&S, &P] {
             int p = P_ENV(S.envSel, EP_MULTI);
             auto *par = P.param(p); swtd::gestureBegin(par); P.setValue(p, P.value(p) > 0.5f ? 0.0f : 1.0f); swtd::gestureEnd(par); S.touched(p);
         }, [&S, &P] { return P.value(P_ENV(S.envSel, EP_MULTI)) > 0.5f ? 1.0f : 0.0f; });
         const char *kn[7] = { "attack", "decay", "sustain", "release", "velocity", "delay / level", "track" };
         for (int k = 0; k < 7; k++) {
-            float kx = x + 70 + (float)k * 103.0f;
+            float kx = x + 80 + (float)k * 100.0f;
             int p = k == 0 ? EP_A : k == 1 ? EP_D : k == 2 ? EP_S : k == 3 ? EP_R : k == 4 ? EP_VEL : k == 5 ? EP_DELAY : EP_TRACK;
             std::function<int()> t = k == 5 ? std::function<int()>([&S] { return S.envSel == 0 ? P_LEVEL : P_ENV(S.envSel, EP_DELAY); })
                                             : std::function<int()>([&S, p] { return P_ENV(S.envSel, p); });
-            knob(t, kn[k], kx, y + 205, KS, C_LIME, k == 4 || k == 6);
+            knob(t, kn[k], kx, y + 204, KS, C_LIME, k == 4 || k == 6);
         }
     }
     /* ---------------------------------------------------------------- the effects */
     {
-        auto o = at(X0 + 1122, Y3, X0 + 776, Y4);
+        auto o = at(X0 + 1122, Y3, X0 + 1122, Y4);
         float x = o.x, y = o.y;
         plate({ x, y, 640, RH }, "Effects", C_ORANGE);
         struct Fx { const char *name; int p; Menu m; bool bip; };
         const Fx f[6] = { { "distortion", P_DIST, M_DIST, false }, { "chorus/phaser", P_CHO, M_CHO, false }, { "delay", P_DLY, M_DLY, false },
                           { "reverb", P_REV, M_REV, false }, { "pan / trem", P_PAN, M_PAN, true }, { "comb / EQ", P_COMB, M_COMB, true } };
         for (int k = 0; k < 6; k++) {
-            float kx = x + 70 + (float)(k % 3) * 205, ky = y + 105 + (float)(k / 3) * 135;
+            float kx = x + 71.5f + (float)(k % 3) * 205, ky = y + 92.5f + (float)(k / 3) * 135;
             int p = f[k].p;
             text(kx + 42, ky - 50, f[k].name, 16.0f, C_ORANGE);
             knob([p] { return p; }, {}, kx, ky + 8, KS, C_ORANGE, f[k].bip);
             button(juce::String("fx menu ") + f[k].name, kx + 92, ky + 8, "menu", menuBtn(f[k].m), isMenu(f[k].m), 0);
         }
     }
-    /* ---------------------------------------------------------------- the right edge: the views, the remote */
+    /* ---------------------------------------------------------------- the free corner: the name, the views, the volume */
     {
-        float x = W - EAR - 70, xc = WC - EAR - 70;
-        off = { xc - x, 0 };
-        button("faders", x, 110, "faders", [&S] { S.setPalette(!S.paletteOpen()); }, [&S] { return S.paletteOpen() ? 1.0f : 0.0f; });
-        button("layout", x, 230, "4:3", [&S] { S.setLayout(!S.panel.isCompact()); }, [this] { return compact ? 1.0f : 0.0f; });
-        auto *phone = button("phone", x, 350, "phone", {}, [&S] { return S.proc.remote.isEnabled() ? 1.0f : 0.0f; });
+        /* wide: after the effects (550 wide); 4:3: after the filter's modulation (680) - the group (sticker 300, a gap,
+           the knob) centred in it, the sticker's buttons under it */
+        const float Lw = X0 + 1778, Ww = 550, Lc = X0 + 1112, Wc = 760;
+        auto o = at(Lw, Y3, Lc, Y3);
+        float x = o.x, y = o.y;
+        float sx = x + (Ww - 470.0f) * 0.5f + 150.0f, sy = y + 104.0f;
+        logo = { { sx, sy }, { sx + off.x + (Wc - Ww) * 0.5f, sy + off.y } };
+        off.x += (Wc - Ww) * 0.5f;
+        button("faders", sx - 90, sy + 130, "faders", [&S] { S.setPalette(!S.paletteOpen()); }, [&S] { return S.paletteOpen() ? 1.0f : 0.0f; });
+        button("layout", sx, sy + 130, "4:3", [&S] { S.setLayout(!S.panel.isCompact()); }, [this] { return compact ? 1.0f : 0.0f; });
+        auto *phone = button("phone", sx + 90, sy + 130, "phone", {}, [&S] { return S.proc.remote.isEnabled() ? 1.0f : 0.0f; });
         phone->onPress = [&S, phone] { S.proc.remote.showPanel(*phone); };
-        off = {};
-        plaque = { { W - EAR - 70, H - 60 }, { WC - EAR - 70, HC - 60 } };
-        /* the name, as a sticker, in the free corner of the last row (4:3: below the effects) */
-        logo = { { X0 + 1778 + 150, Y3 + RH * 0.5f }, { X0 + 1432 + 150, Y4 + RH * 0.5f } };
-        off = { (X0 + 1432 + 385) - (X0 + 1778 + 385), Y4 - Y3 };
-        knob([] { return P_VOLUME; }, "main volume", X0 + 1778 + 385, Y3 + RH * 0.5f - 12, KD, C_INK);
-        off = {};
+        knob([] { return P_VOLUME; }, "main volume", sx + 265, y + 157.5f, KD, C_INK);
     }
+    /* the maker's tag: white, in the corner inside the frame (the same distance from its two lines) */
+    plaque = { { W - EAR - 24 - 75, H - 18 - 24 - 9 }, { WC - EAR - 24 - 75, HC - 18 - 24 - 9 } };
     off = {};
     frames.push_back({ { { EAR, 18, W - 2 * EAR, H - 36 }, { EAR, 18, WC - 2 * EAR, HC - 36 } }, 3 });
 }
@@ -605,10 +616,9 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
     if (tag.isValid()) {
         float pw = 150.0f, ph = pw * (float)tag.getHeight() / (float)juce::jmax(1, tag.getWidth());
         auto r = juce::Rectangle<float>(pw, ph).withCentre(plaque.at(k));
-        sn_art::recess(g, r.expanded(3), 3.0f, 3.0f);
-        g.setColour(Colour(0xff050506)); g.fillRoundedRectangle(r.expanded(3), 3.0f);
-        g.drawImage(tag, r);
-        g.setColour(Colour(0x16ffffff)); g.fillRect(r.withHeight(r.getHeight() * 0.3f));
+        g.setOpacity(0.35f); g.drawImage(tag, r.translated(0.8f, 1.2f), juce::RectanglePlacement::stretchToFit, true);
+        g.setOpacity(0.92f); g.drawImage(tag, r);
+        g.setOpacity(1.0f);
     }
 }
 

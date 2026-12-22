@@ -174,7 +174,7 @@ public:
     std::vector<Control *> controls;
     std::vector<Button *> buttons;
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
-    static constexpr float W = 2552.0f, H = 1080.0f, WC = 2086.0f, HC = 1426.0f;
+    static constexpr float W = 2552.0f, H = 1080.0f, WC = 2096.0f, HC = 1428.0f;
 private:
     Shell &shell;
     bool compact = false;
