@@ -361,7 +361,7 @@ Image knob(float d, juce::uint32 seed, float scale)
     if (it != cache().end()) return it->second;
     Rng rn(seed);
     float size = d + 30.0f;
-    Image img(Image::ARGB, (int)(size * scale), (int)(size * scale), true);
+    Image img(Image::ARGB, (int)(size * scale), (int)(size * scale), true, juce::SoftwareImageType());   /* (pixels written below: never on the GPU) */
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(scale));
     float c = size * 0.5f, R = d * 0.5f;
@@ -371,44 +371,83 @@ Image knob(float d, juce::uint32 seed, float scale)
         float rr = R + 2.0f + t * 10.0f;
         g.fillEllipse(c - rr - 3.0f, c - rr + 4.0f, rr * 2, rr * 2);
     }
-    /* the Supernova knob, seen from above: black plastic, a short skirt with fine knurling (only its rim shows round
-       the cap, the ribs caught by the lamp on one side), a big flat cap barely domed, satin - not glossy. Each its own:
-       a shade of the black, a thumb-polished patch, dust in the knurl. */
-    juce::ColourGradient side(Colour(0xff1d1e21), c + R * 0.55f, c - R * 0.65f, Colour(0xff060607), c - R * 0.6f, c + R * 0.8f, true);
-    g.setGradientFill(side); g.fillEllipse(c - R, c - R, R * 2, R * 2);
+    /* the Supernova knob, rendered like the caps: per pixel from its shape, lit by the lamp (above right), seen from
+       straight above. A short skirt with fine knurling (the ribs catch the lamp on one side), a gap, then the big flat
+       cap barely domed, its edge rounded. Satin black plastic: a soft wide highlight like a softbox, never a hot spot;
+       the surface never perfectly smooth. Each its own: a shade of the black, a thumb-polished patch, dust. */
+    {   /* the contact shadow: tight and dark right at its foot */
+        juce::ColourGradient ao(Colour(0x90000000), c - 1.0f, c + 1.5f, Colour(0x00000000), c - 1.0f + R + 5.0f, c + 1.5f, true);
+        ao.addColour((double)(R - 1.0f) / (R + 5.0f), Colour(0x90000000));
+        g.setGradientFill(ao); g.fillEllipse(c - 1.0f - R - 5.0f, c + 1.5f - R - 5.0f, (R + 5.0f) * 2, (R + 5.0f) * 2);
+    }
+    const V3 l = norm3({ 0.42f, -0.55f, 0.72f }), eye = { 0, 0, 1 };
+    const V3 hv = norm3({ l.x, l.y, l.z + 1.0f });
+    const float T = R * 0.81f, tone = 0.88f + 0.24f * rn.next(), polish = rn.next() > 0.45f ? 0.5f + 0.5f * rn.next() : 0.0f;
+    const float px = (rn.next() - 0.5f) * T * 0.5f, py = (rn.next() - 0.3f) * T * 0.4f;
+    const juce::uint32 ns = seed * 13u + 5u;
     const int NR = 64;
-    for (int k = 0; k < NR; k++) {
-        float a = ((float)k + 0.5f) / (float)NR * 2 * PI;
-        float lit = juce::jmax(0.0f, std::cos(a - 0.7f));
-        float x0 = std::sin(a), y0 = -std::cos(a);
-        g.setColour(Colour::greyLevel(0.10f + 0.22f * lit * lit).withAlpha(0.75f));
-        g.drawLine(c + x0 * R * 0.83f, c + y0 * R * 0.83f, c + x0 * R * 0.985f, c + y0 * R * 0.985f, 0.9f);
-        if (rn.next() < 0.12f) {
-            float d = R * (0.86f + 0.1f * rn.next());
-            g.setColour(Colour(0x80aaa69c)); g.fillEllipse(c + x0 * d - 0.5f, c + y0 * d - 0.4f, 1.0f, 0.8f);
+    {
+    juce::Image::BitmapData bd(img, juce::Image::BitmapData::readWrite);
+    const int IW = img.getWidth(), SS = 3;
+    for (int yy = 0; yy < IW; yy++)
+        for (int xx = 0; xx < IW; xx++) {
+            float cr = 0, cgr = 0, cb = 0, cov = 0;
+            for (int sy = 0; sy < SS; sy++)
+                for (int sx = 0; sx < SS; sx++) {
+                    float x = ((float)xx + ((float)sx + 0.5f) / SS) / scale - c, y = ((float)yy + ((float)sy + 0.5f) / SS) / scale - c;
+                    float r = std::sqrt(x * x + y * y);
+                    if (r > R) continue;
+                    float ux = r > 0 ? x / r : 0, uy = r > 0 ? y / r : 0;
+                    float a = std::atan2(x, -y);
+                    V3 n; float alb, rough, ao = 1.0f;
+                    if (r > T + 1.4f) {
+                        /* the skirt: sloping out and down, ribbed; its outer edge rolls away */
+                        float rib = std::sin(a * (float)NR);
+                        float slope = 0.55f + 1.6f * smooth(R - 2.2f, R, r);
+                        n = norm3({ ux * slope + rib * 0.45f * uy, uy * slope - rib * 0.45f * ux, 1.0f });
+                        alb = 0.07f * tone * (0.9f + 0.1f * rib);
+                        rough = 0.75f;
+                        ao = 0.55f + 0.45f * smooth(T + 1.4f, T + 4.0f, r);
+                        if (vnoise(a * 30.0f, r * 0.8f, ns + 3) > 0.83f) alb += 0.05f;   /* (dust in the ribs) */
+                    } else if (r > T) {
+                        n = { ux * 0.3f, uy * 0.3f, 1.0f }; n = norm3(n);
+                        alb = 0.02f; rough = 1.0f; ao = 0.35f;
+                    } else {
+                        /* the cap: barely domed, its rim rounded over */
+                        float e = T - r, bev = 1.0f - smooth(0.0f, 2.6f, e);
+                        float k = 0.20f * r / T + 1.8f * bev * bev;
+                        float nx = ux * k + 0.012f * (vnoise(x * 2.5f, y * 2.5f, ns) - 0.5f), ny = uy * k + 0.012f * (vnoise(x * 2.5f + 9.0f, y * 2.5f, ns) - 0.5f);
+                        n = norm3({ nx, ny, 1.0f });
+                        alb = 0.085f * tone * (0.96f + 0.08f * vnoise(x * 0.9f, y * 0.9f, ns + 7));
+                        float pd = std::sqrt((x - px) * (x - px) + (y - py) * (y - py) * 1.6f);
+                        rough = 0.62f - 0.25f * polish * (1.0f - smooth(0.0f, T * 0.5f, pd));
+                        ao = 0.92f + 0.08f * smooth(0.0f, 3.0f, e);
+                    }
+                    float diff = std::max(0.0f, dot3(n, l));
+                    /* the softbox: how close the mirrored view comes to the lamp, wide and soft for satin */
+                    float nv = dot3(n, eye);
+                    V3 rv = { 2 * nv * n.x - eye.x, 2 * nv * n.y - eye.y, 2 * nv * n.z - eye.z };
+                    float rl = dot3(rv, l);
+                    float box = smooth(0.62f + 0.2f * (1.0f - rough), 0.995f, rl);
+                    float spec = (0.10f + 0.30f * (1.0f - rough)) * box + 0.10f * std::pow(std::max(0.0f, dot3(n, hv)), 6.0f + 30.0f * (1.0f - rough));
+                    float fres = 0.05f * std::pow(1.0f - std::max(0.0f, nv), 3.0f);
+                    float lv = alb * (0.30f + 0.95f * diff) * ao;
+                    float sp = (spec + fres) * ao;
+                    cr += lv + sp * 1.0f; cgr += lv + sp * 0.98f; cb += lv * 1.05f + sp * 0.95f; cov += 1.0f;
+                }
+            if (cov <= 0) continue;
+            float al = cov / (float)(SS * SS);
+            Colour col = Colour::fromFloatRGBA(juce::jlimit(0.0f, 1.0f, cr / cov), juce::jlimit(0.0f, 1.0f, cgr / cov), juce::jlimit(0.0f, 1.0f, cb / cov), 1.0f);
+            Colour under = bd.getPixelColour(xx, yy);
+            bd.setPixelColour(xx, yy, under.interpolatedWith(col, al).withAlpha(juce::jmax(under.getFloatAlpha(), al)));
         }
     }
-    g.setColour(Colour(0x70000000)); g.drawEllipse(c - R, c - R, R * 2, R * 2, 1.0f);
-    float T = R * 0.81f;
-    /* the cap: its edge a soft step down to the knurl, then the satin top */
-    g.setColour(Colour(0xa0000000)); g.fillEllipse(c - T - 1.2f, c - T + 1.0f, T * 2 + 2.4f, T * 2 + 2.4f);
-    float tone = 0.9f + 0.2f * rn.next();
-    juce::ColourGradient top(Colour(0xff2a2b2f).withMultipliedBrightness(tone), c + T * 0.45f, c - T * 0.6f, Colour(0xff0d0d0f), c - T * 0.5f, c + T * 0.75f, true);
-    g.setGradientFill(top); g.fillEllipse(c - T, c - T, T * 2, T * 2);
-    {   /* the cap's rim: a fine light edge where the lamp is, dark on the far side */
-        juce::Path e; e.addCentredArc(c, c, T - 0.6f, T - 0.6f, 0, -0.5f, 1.8f, true);
-        g.setColour(Colour(0x3cffffff)); g.strokePath(e, juce::PathStrokeType(1.0f));
-        juce::Path d; d.addCentredArc(c, c, T - 0.6f, T - 0.6f, 0, 2.4f, 4.6f, true);
-        g.setColour(Colour(0x50000000)); g.strokePath(d, juce::PathStrokeType(1.2f));
-    }
-    /* satin: one broad, soft sheen, no hard highlight */
-    juce::ColourGradient sheen(Colour(0x1cfff8ec), c + T * 0.25f, c - T * 0.35f, Colour(0x00fff8ec), c + T * 0.25f + T * 0.75f, c - T * 0.35f, true);
-    g.setGradientFill(sheen); g.fillEllipse(c - T, c - T, T * 2, T * 2);
-    if (rn.next() > 0.45f) {   /* a thumb's polish */
-        float sx = c + (rn.next() - 0.5f) * T * 0.5f, sy = c + (rn.next() - 0.3f) * T * 0.4f;
-        juce::ColourGradient th(Colour(0x12ffffff), sx, sy, Colour(0x00ffffff), sx + T * 0.5f, sy, true);
-        g.setGradientFill(th); g.fillEllipse(sx - T * 0.5f, sy - T * 0.38f, T, T * 0.76f);
-    }
+    /* specks of dust on the cap */
+    for (int k = 0; k < 3; k++)
+        if (rn.next() > 0.4f) {
+            float a = rn.next() * 2 * PI, d = rn.next() * T * 0.9f;
+            g.setColour(Colour(0x60c8c4bc)); g.fillEllipse(c + std::sin(a) * d, c - std::cos(a) * d, 0.5f + rn.next() * 0.5f, 0.4f + rn.next() * 0.4f);
+        }
     cache()[key] = img;
     return img;
 }
@@ -539,7 +578,7 @@ Image cap(juce::uint32 seed, float scale, float px0, float py0)
     if (auto it = cc.find(key); it != cc.end()) return it->second;
     Rng rn(seed);
     const int IW = (int)std::ceil(CAP_W * scale), IH = (int)std::ceil(CAP_H * scale);
-    Image img(Image::ARGB, IW, IH, true);
+    Image img(Image::ARGB, IW, IH, true, juce::SoftwareImageType());
     /* the shadow on the panel: soft, away from the lamp */
     {
         juce::Graphics g(img);
@@ -663,6 +702,68 @@ void stripe(juce::Graphics &g, juce::Rectangle<float> r, Colour c, juce::uint32 
         g.setColour(Colour(0xff2b2c2f).withAlpha(0.25f + 0.4f * rn.next()));
         g.fillEllipse(x, y, 0.5f + rn.next() * 1.6f, 0.4f + rn.next() * 0.8f);
     }
+}
+
+void ink(Image &layer, float scale, juce::uint32 seed)
+{
+    {
+        juce::Image::BitmapData bd(layer, juce::Image::BitmapData::readWrite);
+        for (int y = 0; y < bd.height; y++) {
+            auto *row = bd.getLinePointer(y);
+            for (int x = 0; x < bd.width; x++) {
+                auto *px = (juce::PixelARGB *)(row + x * bd.pixelStride);
+                if (px->getAlpha() == 0) continue;
+                float u = (float)x / scale, v = (float)y / scale;
+                float dens = 0.80f + 0.20f * vnoise(u * 1.3f, v * 1.3f, seed) - 0.10f * vnoise(u * 0.12f, v * 0.12f, seed + 5);
+                if (vnoise(u * 3.1f, v * 3.1f, seed + 9) > 0.86f) dens *= 0.35f;   /* (a pinhole) */
+                px->multiplyAlpha(juce::jlimit(0.0f, 1.0f, dens));
+            }
+        }
+    }
+    juce::ImageConvolutionKernel k(3);
+    k.createGaussianBlur(0.45f * scale);
+    k.applyToImage(layer, layer, layer.getBounds());
+}
+
+Image photo(float w, float h, float scale)
+{
+    juce::uint64 key = (11ull << 60) ^ ((juce::uint64)(int)(scale * 4) << 48) ^ ((juce::uint64)(int)w << 24) ^ (juce::uint64)(int)h;
+    auto &cc = cache();
+    if (auto it = cc.find(key); it != cc.end()) return it->second;
+    const int IW = (int)std::lround(w * scale), IH = (int)std::lround(h * scale);
+    Image img(Image::ARGB, IW, IH, true, juce::SoftwareImageType());
+    {
+        juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
+        const float lx = LAMP.lx / w, ly = LAMP.ly / h;
+        juce::uint32 st = 0x9E3779B9u;
+        for (int y = 0; y < IH; y++) {
+            auto *row = bd.getLinePointer(y);
+            for (int x = 0; x < IW; x++) {
+                float u = ((float)x + 0.5f) / (float)IW, v = ((float)y + 0.5f) / (float)IH;
+                /* the lens: darker towards the corners (an ellipse, the long way across) */
+                float dx = (u - 0.5f) * 2.0f, dy = (v - 0.5f) * 2.0f;
+                float vig = smooth(0.35f, 1.55f, std::sqrt(dx * dx * 0.85f + dy * dy * 0.55f));
+                /* the lamp: its light falls off away from it */
+                float ldx = (u - lx) * w / 1400.0f, ldy = (v - ly) * h / 1400.0f;
+                float fall = smooth(0.15f, 1.6f, std::sqrt(ldx * ldx + ldy * ldy));
+                float dark = 0.30f * vig + 0.16f * fall;
+                float warm = 0.07f * (1.0f - fall);
+                /* the grain: a sensor's, fine and even */
+                st ^= st << 13; st ^= st >> 17; st ^= st << 5;
+                float gn = ((float)(st & 0xffff) / 65535.0f - 0.5f) * 0.05f;
+                /* one layer: dark (black) where it falls off, warm light near the lamp, the grain either way */
+                float aD = juce::jlimit(0.0f, 1.0f, dark + juce::jmax(0.0f, -gn));
+                float aL = juce::jlimit(0.0f, 1.0f, warm + juce::jmax(0.0f, gn));
+                float a = aD + aL * (1.0f - aD);
+                float lum = a > 0 ? (aL * (1.0f - aD)) / a : 0.0f;
+                juce::PixelARGB px;
+                px.setARGB((juce::uint8)(a * 255.0f), (juce::uint8)(lum * 255.0f * a), (juce::uint8)(lum * 244.0f * a), (juce::uint8)(lum * 228.0f * a));
+                *(juce::PixelARGB *)(row + x * bd.pixelStride) = px;
+            }
+        }
+    }
+    cc[key] = img;
+    return img;
 }
 
 } // namespace sn_art

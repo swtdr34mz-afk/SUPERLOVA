@@ -52,8 +52,8 @@ Fonts &Fonts::get()
 {
     if (fonts == nullptr) {
         fonts = new Fonts();
-        fonts->label = juce::Typeface::createSystemTypefaceFor(BinaryData::PoppinsMedium_ttf, BinaryData::PoppinsMedium_ttfSize);
-        fonts->title = juce::Typeface::createSystemTypefaceFor(BinaryData::PoppinsBold_ttf, BinaryData::PoppinsBold_ttfSize);
+        fonts->label = juce::Typeface::createSystemTypefaceFor(BinaryData::InterMedium_otf, BinaryData::InterMedium_otfSize);
+        fonts->title = juce::Typeface::createSystemTypefaceFor(BinaryData::InterBold_otf, BinaryData::InterBold_otfSize);
         fonts->ui = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize);
         fonts->mono = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
     }
@@ -62,7 +62,7 @@ Fonts &Fonts::get()
 void Fonts::release() { delete fonts; fonts = nullptr; }
 UiResources::~UiResources() { Fonts::release(); sn_art::releaseCaches(); releasePanelImages(); }
 /* (the panel's print a size up from the original's, so it reads at the window's size - users found it too small) */
-juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h * 1.5f)).withExtraKerningFactor(0.01f); }   /* (1.5: readable on a 1080p screen, the rack at ~58 %) */
+juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h * 1.42f)).withExtraKerningFactor(0.02f); }   /* (1.5: readable on a 1080p screen, the rack at ~58 %) */
 juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(title).withHeight(h)).withExtraKerningFactor(0.0f); }
 juce::Font Fonts::text(float h) const { return juce::Font(juce::FontOptions(ui).withHeight(h)).withExtraKerningFactor(0.03f); }
 
@@ -153,10 +153,11 @@ void Knob::paint(juce::Graphics &g)
     float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f, T = diameter * 0.5f * 0.81f;
     float a = (-0.75f + 1.5f * norm()) * PI;
     float sx = std::sin(a), syy = -std::cos(a);
-    g.setColour(Colour(0x60000000));
-    g.drawLine(c + sx * T * 0.28f + 0.6f, cy + syy * T * 0.28f + 0.8f, c + sx * T * 0.94f + 0.6f, cy + syy * T * 0.94f + 0.8f, 3.2f);
-    g.setColour(Colour(0xffefeee8));
-    g.drawLine(c + sx * T * 0.28f, cy + syy * T * 0.28f, c + sx * T * 0.94f, cy + syy * T * 0.94f, 2.6f);
+    /* (printed on the cap, flat: no shadow of its own, the ink a little translucent, brighter where the lamp is) */
+    juce::Path pl; pl.startNewSubPath(c + sx * T * 0.30f, cy + syy * T * 0.30f); pl.lineTo(c + sx * T * 0.90f, cy + syy * T * 0.90f);
+    const float lit = 0.80f + 0.14f * juce::jmax(0.0f, sx * 0.6f - syy * 0.8f);
+    g.setColour(Colour(0x30000000)); g.strokePath(pl, juce::PathStrokeType(3.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour(Colour(0xffe9e5da).withAlpha(lit)); g.strokePath(pl, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 void Knob::mouseDown(const juce::MouseEvent &e)
 {

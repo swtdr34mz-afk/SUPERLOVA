@@ -301,7 +301,7 @@ void Palette::paint(juce::Graphics &g)
         for (size_t k = 1; k < bands.size(); k += 4)
             prints.push_back({ { bands[k].r.getCentreX() + 30.0f, bands[k].r.getBottom() - 30.0f - top }, 8.5f, 0.3f * (float)k, (juce::uint32)(40 + k) });
         const float uh = h - top;
-        auto coat = sn_art::paint((int)w, (int)uh, sc, C_COAT, 0x7B3u, L, wear, prints, nullptr, 0.9f, 0.55f);
+        auto coat = sn_art::paint((int)w, (int)uh, sc, C_COAT, 0x7B3u, L, wear, prints, nullptr, 0.9f, 0.12f);
         bg = juce::Image(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
         juce::Graphics b(bg);
         b.addTransform(juce::AffineTransform::scale(sc));
@@ -411,19 +411,34 @@ void Palette::paint(juce::Graphics &g)
             b.fillEllipse(s.getCentreX() - 4.0f, s.getBottom() - 6.0f, 8.0f, 5.0f);
         }
         /* the print */
+        juce::Image printLayer(juce::Image::ARGB, (int)std::lround(w * sc), (int)std::lround(h * sc), true, juce::SoftwareImageType());
+        {
+        juce::Graphics b(printLayer);
+        b.addTransform(juce::AffineTransform::scale(sc));
         for (auto &l : labels) {
             const bool cap = !l.c.isTransparent();
-            auto f0 = Fonts::get().print(cap ? 15.0f : 17.0f);
+            auto f0 = Fonts::get().print(cap ? 14.5f : 16.0f);
             float tw = juce::GlyphArrangement::getStringWidth(f0, l.s);
             auto f = f0;
-            if (tw > FW - 8.0f) { float k = juce::jmax(0.8f, (FW - 8.0f) / tw); f = f0.withHorizontalScale(k); tw *= k; }
+            if (tw > FW - 10.0f) { float k = juce::jmax(0.8f, (FW - 10.0f) / tw); f = f0.withHorizontalScale(k); tw *= k; }
             b.setFont(f);
             b.setColour(Colour(0x22000000)); b.drawSingleLineText(l.s, (int)std::lround(l.at.x - tw * 0.5f + 0.5f), (int)std::lround(l.at.y + 0.6f));
             b.setColour(cap ? l.c : C_INK); b.drawSingleLineText(l.s, (int)std::lround(l.at.x - tw * 0.5f), (int)std::lround(l.at.y));
         }
+        }
+        sn_art::ink(printLayer, sc, 0x2B9u);
+        b.setOpacity(1.0f); b.drawImage(printLayer, { 0, 0, w, h });   /* (drawImage takes the last colour's alpha) */
         bgScale = sc;
     }
     g.drawImage(bg, { 0, 0, w, h });
+}
+
+void Palette::paintOverChildren(juce::Graphics &g)
+{
+    {   /* the photograph over it all: the lamp's falloff, the lens, the grain */
+        float sc = juce::jlimit(1.0f, 2.5f, std::ceil(g.getInternalContext().getPhysicalPixelScaleFactor() * 2.0f) / 2.0f);
+        g.setOpacity(1.0f); g.drawImage(sn_art::photo((float)getWidth(), (float)getHeight(), sc), getLocalBounds().toFloat());
+    }
 }
 
 void Palette::tick()

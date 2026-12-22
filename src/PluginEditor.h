@@ -271,6 +271,7 @@ public:
     explicit Palette(Shell &s);
     void layout(float width, float height);  /* builds it for the panel's size: it takes the panel's place */
     void paint(juce::Graphics &) override;
+    void paintOverChildren(juce::Graphics &) override;   /* (the photograph over it all) */
     void tick();
     float height() const { return h; }
     Vfd vfd;                                 /* (the same display as the panel's) */

@@ -457,7 +457,7 @@ static juce::Image makeCoat(bool compact, float s, const std::atomic<bool> *abor
     if (compact) prints.push_back({ { 1010, 1240 }, 9.0f, 0.8f, 15 }), prints.push_back({ { 520, 1120 }, 8.5f, 0.3f, 17 });
     else prints.push_back({ { 2790, 760 }, 9.0f, 0.8f, 15 }), prints.push_back({ { 2210, 655 }, 8.5f, 0.3f, 17 });
     int w = (int)(compact ? PanelView::WC : PanelView::W), h = (int)(compact ? PanelView::HC : PanelView::H);
-    return sn_art::paint(w, h, s, C_COAT, 0x5A7u, sn_art::LAMP, wear, prints, abort, 0.9f, 0.5f, part);
+    return sn_art::paint(w, h, s, C_COAT, 0x5A7u, sn_art::LAMP, wear, prints, abort, 0.9f, 0.12f, part);
 }
 
 void PanelView::composeFace(float s)
@@ -566,7 +566,12 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
             g.setColour(Colour(0x28000000)); g.fillEllipse(x - rr + 0.4f, y - rr + 0.6f, rr * 2, rr * 2);
             g.setColour(d.col); g.fillEllipse(x - rr, y - rr, rr * 2, rr * 2);
         }
-    /* the print: ink on the lacquer, a hair of shadow */
+    /* the print: ink on the lacquer, a hair of shadow - drawn on its own layer, then made silkscreen */
+    const float ps = juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    juce::Image printLayer(juce::Image::ARGB, (int)std::ceil(Wd * ps), (int)std::ceil(Hd * ps), true, juce::SoftwareImageType());
+    {
+    juce::Graphics pg(printLayer);
+    pg.addTransform(juce::AffineTransform::scale(ps));
     for (auto &t : texts) {
         auto font = t.bold ? F.heading(t.size) : F.print(t.size);
         font = font.withExtraKerningFactor(t.kern);
@@ -590,12 +595,15 @@ void PanelView::paintFace(juce::Graphics &g, const juce::Image &coat, juce::Rect
             if (w > room && room > 10.0f) { font = font.withHorizontalScale(juce::jmax(0.65f, room / w)); w = juce::GlyphArrangement::getStringWidth(font, t.s); }
         }
         float x = t.just == 1 ? at.x - w * 0.5f : t.just == 2 ? at.x - w : at.x;
-        g.setFont(font);
-        g.setColour(Colour(0x22000000));
-        g.drawSingleLineText(t.s, (int)std::lround(x + 0.5f), (int)std::lround(at.y + 0.6f));
-        g.setColour(t.c);
-        g.drawSingleLineText(t.s, (int)std::lround(x), (int)std::lround(at.y));
+        pg.setFont(font);
+        pg.setColour(Colour(0x22000000));
+        pg.drawSingleLineText(t.s, (int)std::lround(x + 0.5f), (int)std::lround(at.y + 0.6f));
+        pg.setColour(t.c);
+        pg.drawSingleLineText(t.s, (int)std::lround(x), (int)std::lround(at.y));
     }
+    }
+    sn_art::ink(printLayer, ps, 0x1A7u);
+    g.setOpacity(1.0f); g.drawImage(printLayer, { 0, 0, Wd, Hd });
     /* the rack ears: slots each side, a screw in two of them, the scratches screws leave */
     const std::vector<float> slots = k ? std::vector<float>{ 128.0f, 712.0f, 1296.0f } : std::vector<float>{ 128.0f, 540.0f, 952.0f };
     for (int side = 0; side < 2; side++) {
@@ -699,6 +707,10 @@ void PanelView::paint(juce::Graphics &g)
 
 void PanelView::paintOverChildren(juce::Graphics &g)
 {
+    {   /* the photograph over it all: the lamp's falloff, the lens, the grain */
+        float sc = juce::jlimit(1.0f, 2.5f, std::ceil(g.getInternalContext().getPhysicalPixelScaleFactor() * 2.0f) / 2.0f);
+        g.setOpacity(1.0f); g.drawImage(sn_art::photo((float)getWidth(), (float)getHeight(), sc), getLocalBounds().toFloat());
+    }
     if (shell.proc.powerOn.load()) return;
     if (true) return;   /* (no POWER switch on this panel any more) */
     /* POWER off: every light out, the panel in the dark - only the switch itself to be found */

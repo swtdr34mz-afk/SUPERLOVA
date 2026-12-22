@@ -47,4 +47,11 @@ constexpr float CAP_W = 52, CAP_H = 44, CAP_CX = 26, CAP_CY = 20;
 void sliderSlot(juce::Graphics &g, juce::Rectangle<float> r);
 void stripe(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour c, juce::uint32 seed);
 
+/* the photograph over everything: the lamp's light falling off across the panel, the lens darker at the corners, a
+   fine grain (cached for the size) */
+juce::Image photo(float w, float h, float scale);
+/* silkscreen: a layer of print made to look printed - the ink's density uneven, a pinhole here and there, the edges
+   a hair soft where it spread into the lacquer (scale: the layer's pixels a unit) */
+void ink(juce::Image &layer, float scale, juce::uint32 seed);
+
 } // namespace sn_art
