@@ -105,7 +105,7 @@ void PanelView::plate(juce::Rectangle<float> r, const juce::String &name, Colour
     float tw = name.isEmpty() ? 0.0f : juce::GlyphArrangement::getStringWidth(Fonts::get().heading(size), name);
     frames.push_back({ { r, rc }, 4, tw });
     if (name.isNotEmpty()) {
-        text(r.getCentreX(), r.getY() + size * 0.36f, name, size, Colour(0xff07080c), 1, true, 0.02f);   /* (the plates' names printed black) */
+        text(r.getCentreX(), r.getY() + size * 0.36f, name, size, C_LIME, 1, true, 0.02f);   /* (the plates' names in lime) */
         auto tab = szoom::tabFor(name, Fonts::get().heading(size), r.getCentreX() - tw * 0.5f, r.getY() - size * 0.46f, size * 1.05f);
         sections.push_back({ { r, rc }, { tab, tab + off }, name });
     }

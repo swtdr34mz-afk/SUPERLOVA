@@ -358,8 +358,8 @@ void Palette::paint(juce::Graphics &g)
             plate(r, tw);
             b.setFont(f);
             int tx = (int)std::lround(r.getCentreX() - tw * 0.5f), ty = (int)std::lround(r.getY() + 25.0f * 0.36f);
-            b.setColour(Colour(0x14ffffff)); b.drawSingleLineText(bd.title, tx, ty + 1);
-            b.setColour(Colour(0xff07080c)); b.drawSingleLineText(bd.title, tx, ty);   /* (the plates' names printed black, as on the panel) */
+            b.setColour(Colour(0x40000000)); b.drawSingleLineText(bd.title, tx + 1, ty + 1);
+            b.setColour(C_LIME); b.drawSingleLineText(bd.title, tx, ty);   /* (the plates' names in lime, as on the panel) */
         }
         /* the head, on the lacquer like the panel's corner: the sticker, the display's window, PANEL's name */
         shell.panel.sticker(b, { head.getX() + 150.0f, head.getCentreY() });
