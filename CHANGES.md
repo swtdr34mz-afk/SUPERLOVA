@@ -1,12 +1,12 @@
 # Changes
 
-The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
-Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
-post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
-raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
-Discord post follow.
-
-## Unreleased
+The newest first. Pull requests put their notes under "## Unreleased
+- A completely new look, closer to the original: dark metallic blue with lime names, everything in clear, centred plates, and a display with big characters that really glow
+- Knobs, buttons and fader caps are rendered from their real shape and lit by one lamp; the buttons glow from inside
+- The fader page got the same treatment: new fader caps, slots with depth, the same plates and print as the panel
+- One view instead of two: the 4:3 layout is gone, and so are the program keypad and the buttons without a function (vocoder, inputs, power, phones). Programs: click the display, or FIND
+- Menus: press MENU again for the next page, little lights in the display show where you are (the mouse wheel over the display works too)
+- One FM switch for the chosen ring modulator or the noise; the main volume, FADERS and PHONE sit by the name
 
 ## 1.5
 - The window opens smaller the first time: at most 70 % of the screen, so it fits inside a DAW's own frame; a size you have set yourself stays as it is <!-- no-announce -->

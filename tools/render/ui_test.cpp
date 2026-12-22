@@ -37,7 +37,7 @@ int main()
         sh.setLayout(false);
         check(std::abs(ed.getWidth() - W / 2) <= 2, "back to the rack: its own size again");
         auto secs = sh.panel.zoomSections();
-        check(secs.size() >= 12, "the sections can be zoomed");
+        check(secs.size() >= 10, "the sections can be zoomed");
         swtd::HelpSettings::setZoom(true);   /* (off by default: the ? menu turns it on) */
         sh.refreshZoom();
         sh.zoom.zoomTo(0);
@@ -63,6 +63,12 @@ int main()
         check(sh.levelTarget() == -1, "noise + width: not available");
         sh.oscDst = DST_HARD;
         check(sh.levelTarget() == P_NOISE(NP_HARD), "noise + hardness: the noise's hardness");
+        {
+            sh.openMenu(sn_ui::M_ENV);
+            int n = (int)sh.pages().size(), seen = 1;
+            while (sh.menu == sn_ui::M_ENV && seen < 50) { int at = sh.page; sh.openMenu(sn_ui::M_ENV); if (sh.menu == sn_ui::M_ENV && sh.page == at + 1) seen++; }
+            check(n > 1 && seen == n && sh.menu == sn_ui::M_NONE, "MENU again and again: every page, then closed");
+        }
         sh.openMenu(sn_ui::M_FILTER);
         check(sh.pages().size() >= 5, "the filter menu: its pages");
         sh.stepPage(3);

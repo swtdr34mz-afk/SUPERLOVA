@@ -52,8 +52,8 @@ Fonts &Fonts::get()
 {
     if (fonts == nullptr) {
         fonts = new Fonts();
-        fonts->label = juce::Typeface::createSystemTypefaceFor(BinaryData::PoppinsMedium_ttf, BinaryData::PoppinsMedium_ttfSize);
-        fonts->title = juce::Typeface::createSystemTypefaceFor(BinaryData::PoppinsBold_ttf, BinaryData::PoppinsBold_ttfSize);
+        fonts->label = juce::Typeface::createSystemTypefaceFor(BinaryData::InterMedium_otf, BinaryData::InterMedium_otfSize);
+        fonts->title = juce::Typeface::createSystemTypefaceFor(BinaryData::InterBold_otf, BinaryData::InterBold_otfSize);
         fonts->ui = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize);
         fonts->mono = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
     }
@@ -62,7 +62,7 @@ Fonts &Fonts::get()
 void Fonts::release() { delete fonts; fonts = nullptr; }
 UiResources::~UiResources() { Fonts::release(); sn_art::releaseCaches(); releasePanelImages(); }
 /* (the panel's print a size up from the original's, so it reads at the window's size - users found it too small) */
-juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h * 1.5f)).withExtraKerningFactor(0.01f); }   /* (1.5: readable on a 1080p screen, the rack at ~58 %) */
+juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h * 1.42f)).withExtraKerningFactor(0.02f); }   /* (1.5: readable on a 1080p screen, the rack at ~58 %) */
 juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(title).withHeight(h)).withExtraKerningFactor(0.0f); }
 juce::Font Fonts::text(float h) const { return juce::Font(juce::FontOptions(ui).withHeight(h)).withExtraKerningFactor(0.03f); }
 
@@ -150,13 +150,14 @@ void Knob::paint(juce::Graphics &g)
     float ox = ((float)getWidth() - size) * 0.5f, oy = ((float)getHeight() - size) * 0.5f;
     g.drawImage(img, juce::Rectangle<float>(ox, oy, size, size));
     /* the line: from near the middle to the edge of its top, white (a little worn) */
-    float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f, T = diameter * 0.5f * 0.8f;
+    float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f, T = diameter * 0.5f * 0.81f;
     float a = (-0.75f + 1.5f * norm()) * PI;
     float sx = std::sin(a), syy = -std::cos(a);
-    g.setColour(Colour(0x60000000));
-    g.drawLine(c + sx * T * 0.28f + 0.6f, cy + syy * T * 0.28f + 0.8f, c + sx * T * 0.94f + 0.6f, cy + syy * T * 0.94f + 0.8f, 3.2f);
-    g.setColour(Colour(0xffefeee8));
-    g.drawLine(c + sx * T * 0.28f, cy + syy * T * 0.28f, c + sx * T * 0.94f, cy + syy * T * 0.94f, 2.6f);
+    /* (printed on the cap, flat: no shadow of its own, the ink a little translucent, brighter where the lamp is) */
+    juce::Path pl; pl.startNewSubPath(c + sx * T * 0.30f, cy + syy * T * 0.30f); pl.lineTo(c + sx * T * 0.90f, cy + syy * T * 0.90f);
+    const float lit = 0.80f + 0.14f * juce::jmax(0.0f, sx * 0.6f - syy * 0.8f);
+    g.setColour(Colour(0x30000000)); g.strokePath(pl, juce::PathStrokeType(3.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour(Colour(0xffe9e5da).withAlpha(lit)); g.strokePath(pl, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 void Knob::mouseDown(const juce::MouseEvent &e)
 {
@@ -312,40 +313,118 @@ bool Vfd::refresh()
     return true;
 }
 
+/* (a soft blur: down, Gaussian, back up - light that spreads like light, not drawn rings) */
+static juce::Image bloomOf(const juce::Image &src, int down, float radius)
+{
+    int w = juce::jmax(1, src.getWidth() / down), h = juce::jmax(1, src.getHeight() / down);
+    juce::Image small(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+    { juce::Graphics sg(small); sg.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality); sg.drawImage(src, small.getBounds().toFloat()); }
+    juce::Image out(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+    juce::ImageConvolutionKernel k(juce::jmax(3, (int)std::ceil(radius * 3.0f) | 1));
+    k.createGaussianBlur(radius);
+    k.applyToImage(out, small, small.getBounds());
+    return out;
+}
+
 void Vfd::paint(juce::Graphics &g)
 {
     auto r = getLocalBounds().toFloat();
-    /* behind the glass: dark, a breath of blue */
-    juce::ColourGradient bg(Colour(0xff06070c), r.getX(), r.getY(), Colour(0xff0b0d18), r.getX(), r.getBottom(), false);
+    const float sc = physScale(g);
+    const int W = juce::jmax(1, (int)std::lround(r.getWidth() * sc)), H = juce::jmax(1, (int)std::lround(r.getHeight() * sc));
+    /* behind the glass: the tube's dark, a breath of blue */
+    juce::ColourGradient bg(Colour(0xff05060b), r.getX(), r.getY(), Colour(0xff0a0c17), r.getX(), r.getBottom(), false);
     g.setGradientFill(bg); g.fillRect(r);
     const float padX = r.getWidth() * 0.025f, padY = r.getHeight() * 0.14f;
     const float cw = (r.getWidth() - 2 * padX) / (float)COLS;          /* a character: 5 dots and a gap */
     const float dw = cw / 6.0f, lh = (r.getHeight() - 2 * padY) / 2.0f, dh = lh / 9.0f;
-    const Colour on(0xff8aa2ff), glow(0x407c95ff), offc(0x0e8aa2ff);
-    for (int row = 0; row < 2; row++)
-        for (int col = 0; col < COLS; col++) {
-            /* (before the first refresh the lines are empty: blanks, not whatever lies past their end) */
-            juce::juce_wchar ch = col < shownLines[row].length() ? shownLines[row][col] : (juce::juce_wchar)' ';
-            if (ch < 32 || ch > 126) ch = '?';
-            const uint8_t *bits = F57[ch - 32];
-            float x0 = r.getX() + padX + (float)col * cw, y0 = r.getY() + padY + (float)row * lh + dh * 0.5f;
-            for (int cx = 0; cx < 5; cx++)
-                for (int cy = 0; cy < 8; cy++) {
-                    bool lit = (bits[cx] >> cy) & 1;
-                    float x = x0 + (float)cx * dw, y = y0 + (float)cy * dh;
-                    if (!lit) { if (cy < 7) { g.setColour(offc); g.fillRect(x + dw * 0.15f, y + dh * 0.15f, dw * 0.7f, dh * 0.7f); } continue; }
-                    g.setColour(glow); g.fillEllipse(x - dw * 0.35f, y - dh * 0.35f, dw * 1.7f, dh * 1.7f);
-                    g.setColour(on); g.fillRoundedRectangle(x + dw * 0.1f, y + dh * 0.1f, dw * 0.8f, dh * 0.8f, dw * 0.2f);
-                }
+    const Colour on(0xffa8baff), core(0xffeef2ff), offc(0x128aa2ff);
+    /* the lit dots, on their own layer (at the screen's real pixels): from it the glow is made */
+    juce::Image lit(juce::Image::ARGB, W, H, true, juce::SoftwareImageType());
+    {
+        juce::Graphics lg(lit);
+        lg.addTransform(juce::AffineTransform::scale(sc));
+        for (int row = 0; row < 2; row++)
+            for (int col = 0; col < COLS; col++) {
+                /* (before the first refresh the lines are empty: blanks, not whatever lies past their end) */
+                juce::juce_wchar ch = col < shownLines[row].length() ? shownLines[row][col] : (juce::juce_wchar)' ';
+                if (ch < 32 || ch > 126) ch = '?';
+                const uint8_t *bits = F57[ch - 32];
+                float x0 = padX + (float)col * cw, y0 = padY + (float)row * lh + dh * 0.5f;
+                for (int cx = 0; cx < 5; cx++)
+                    for (int cy = 0; cy < 8; cy++) {
+                        float x = x0 + (float)cx * dw, y = y0 + (float)cy * dh;
+                        if (!((bits[cx] >> cy) & 1)) {
+                            /* an unlit dot: the grid shows faintly through the glass */
+                            if (cy < 7) { g.setColour(offc); g.fillRoundedRectangle(r.getX() + x + dw * 0.12f, r.getY() + y + dh * 0.12f, dw * 0.76f, dh * 0.76f, dw * 0.3f); }
+                            continue;
+                        }
+                        lg.setColour(on); lg.fillRoundedRectangle(x + dw * 0.05f, y + dh * 0.05f, dw * 0.9f, dh * 0.9f, dw * 0.38f);
+                        lg.setColour(core.withAlpha(0.55f)); lg.fillEllipse(x + dw * 0.24f, y + dh * 0.24f, dw * 0.52f, dh * 0.52f);
+                    }
+            }
+        if (cursor) {
+            float x = r.getWidth() - padX - cw * 0.9f, y = padY + lh - dh * 1.2f;
+            lg.setColour(on.withAlpha(0.7f)); lg.fillRect(x, y, cw * 0.8f, dh * 0.6f);
         }
-    /* (a menu: the cursor blinks at the end of the line being edited) */
-    if (cursor) {
-        float x = r.getRight() - padX - cw * 0.9f, y = r.getY() + padY + lh - dh * 1.2f;
-        g.setColour(on.withAlpha(0.6f)); g.fillRect(x, y, cw * 0.8f, dh * 0.6f);
     }
-    sn_art::vfdGlass(g, r);
+    /* the phosphor's light: a wide haze and a tight halo (real blurs of the dots), then the dots themselves */
+    auto wide = bloomOf(lit, 4, 4.5f), tight = bloomOf(lit, 2, 2.2f);
+    g.setOpacity(0.85f); g.drawImage(wide, r);
+    g.setOpacity(0.55f); g.drawImage(wide, r);
+    g.setOpacity(0.9f); g.drawImage(tight, r);
+    g.setOpacity(1.0f); g.drawImage(lit, r);
+    /* the glass: a studio lamp's reflection in it (its shade's bright opening, the glow round it, soft as in a
+       photo), the bezel's shadow at the top, a fine edge of light, a few specks; made once per size */
+    if (!glass.isValid() || glassKey != r.getWidth() * 1000.0f + sc) {
+        glassKey = r.getWidth() * 1000.0f + sc;
+        juce::Image raw(juce::Image::ARGB, W, H, true, juce::SoftwareImageType());
+        {
+            juce::Graphics q(raw);
+            q.addTransform(juce::AffineTransform::scale(sc));
+            const float w = r.getWidth(), h = r.getHeight();
+            /* the lamp: an oval opening, brighter at its far rim, a darker inside where the bulb sits */
+            /* (seen at a slant through smoked glass: dim, its top cut off by the bezel, its rim brighter than its middle) */
+            juce::Point<float> lc(w * 0.74f, -h * 0.02f);
+            float lw = w * 0.2f, lhgt = h * 0.5f;
+            juce::ColourGradient rim(Colour(0x10fff4e4), lc.x, lc.y, Colour(0x3afff4e4), lc.x + lw * 0.5f, lc.y, true);
+            q.setGradientFill(rim); q.fillEllipse(lc.x - lw * 0.5f, lc.y - lhgt * 0.5f, lw, lhgt);
+            q.setColour(Colour(0x14fffaf0)); q.fillEllipse(lc.x - lw * 0.75f, lc.y - lhgt * 0.75f, lw * 1.5f, lhgt * 1.5f);
+            /* its shade: a darker cone up and out of the glass */
+            juce::Path shade;
+            shade.startNewSubPath(lc.x - lw * 0.55f, lc.y); shade.lineTo(lc.x - lw * 0.25f, -h * 0.4f);
+            shade.lineTo(lc.x + lw * 0.25f, -h * 0.4f); shade.lineTo(lc.x + lw * 0.55f, lc.y); shade.closeSubPath();
+            q.setColour(Colour(0x18c8d0e0)); q.fillPath(shade);
+            /* the room's light from the left, a broad soft band */
+            juce::ColourGradient band(Colour(0x1effffff), w * 0.05f, 0, Colour(0x00ffffff), w * 0.35f, h, false);
+            q.setGradientFill(band); q.fillRect(0.0f, 0.0f, w * 0.4f, h);
+        }
+        auto soft = bloomOf(raw, 2, 5.0f);
+        glass = juce::Image(juce::Image::ARGB, W, H, true, juce::SoftwareImageType());
+        juce::Graphics q(glass);
+        q.drawImage(soft, glass.getBounds().toFloat());
+        q.addTransform(juce::AffineTransform::scale(sc));
+        const float w = r.getWidth(), h = r.getHeight();
+        juce::ColourGradient bezel(Colour(0x90000000), 0, 0, Colour(0x00000000), 0, h * 0.16f, false);
+        q.setGradientFill(bezel); q.fillRect(0.0f, 0.0f, w, h * 0.16f);
+        juce::Random rn(0x0F0D);
+        for (int k = 0; k < 26; k++) {
+            float x = rn.nextFloat() * w, y = rn.nextFloat() * h;
+            q.setColour(Colour(0xffffffff).withAlpha(0.03f + 0.05f * rn.nextFloat()));
+            q.fillEllipse(x, y, 0.5f + rn.nextFloat(), 0.5f + rn.nextFloat() * 0.6f);
+        }
+    }
+    g.drawImage(glass, r);
     sn_art::glassScratch(g, { r.getX() + r.getWidth() * 0.08f, r.getBottom() - 5 }, { r.getX() + r.getWidth() * 0.31f, r.getY() + 8 }, 0.4f, 0x5A11u);
-    sn_art::glassScratch(g, { r.getX() + r.getWidth() * 0.7f, r.getY() + r.getHeight() * 0.7f }, { r.getX() + r.getWidth() * 0.79f, r.getY() + r.getHeight() * 0.55f }, -0.2f, 0x5A12u);
+    /* a menu with more than one page: a small light for each at the right edge, the shown one bright */
+    if (shell.menu != M_NONE) {
+        const int n = (int)shell.pages().size();
+        for (int i = 0; n > 1 && i < n; i++) {
+            const float d = 5.0f, x = (float)getWidth() - 9.0f, y = (float)getHeight() * 0.5f + ((float)i - (float)(n - 1) * 0.5f) * 10.0f;
+            const bool on = i == juce::jlimit(0, n - 1, shell.page);
+            if (on) { g.setColour(Colour(0x40a8baff)); g.fillEllipse(x - d, y - d, d * 2, d * 2); }
+            g.setColour(on ? Colour(0xffeef2ff) : Colour(0x508aa2ff)); g.fillEllipse(x - d * 0.5f, y - d * 0.5f, d, d);
+        }
+    }
 }
 
 void Vfd::mouseDown(const juce::MouseEvent &e)
@@ -366,7 +445,8 @@ Shell::Shell(SnProcessor &p) : proc(p), palette(*this), panel(*this)
 {
     addChildComponent(palette);
     addAndMakeVisible(panel);
-    panel.setLayout(proc.uiLayout.load() == 1);
+    proc.uiLayout.store(0);   /* (one view only: the 4:3 one is gone) */
+    panel.setLayout(false);
     palette.layout(panel.width(), panel.height());
     palette.setVisible(paletteOpen());
     panel.setVisible(!paletteOpen());
@@ -629,7 +709,11 @@ void Shell::openMenu(Menu m)
     if (m == M_VOCODER) { closeMenu(); say(fit("Vocoder", ""), fit("needs an audio input: a later version", "")); return; }
     if (m == M_INPUT) { closeMenu(); say(fit("Inputs", ""), fit("audio in: a later version", "")); return; }
     if (m == M_OSC && oscSel >= 3) { closeMenu(); say(fit("Menu only available", ""), fit("for Osc 1, 2 or 3", "")); return; }
-    if (menu == m && m != M_SPECIAL) { closeMenu(); return; }
+    if (menu == m && m != M_SPECIAL) {
+        /* the same MENU again: its next page (as on the original); after the last one the menu closes */
+        if (page + 1 < (int)pages().size()) page++; else closeMenu();
+        return;
+    }
     menu = m; page = 0;
 }
 
@@ -703,7 +787,7 @@ SnEditor::SnEditor(SnProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
 /* the window's shape for the layout (the rack, or 4:3), at the scale kept for it */
 void SnEditor::fitLayout()
 {
-    const bool compact = proc.uiLayout.load() == 1;
+    const bool compact = false;
     const float W = (float)shell.layoutW(), H = (float)shell.layoutH();
     const float kept = compact ? proc.uiScaleCompact.load() : proc.uiScale.load();
     const bool first = kept <= 0.0f;                   /* (never set: 70 % of the screen at most, a DAW puts its own frame round it) */
@@ -726,10 +810,8 @@ SnEditor::~SnEditor() { SnProcessor::rememberUi(proc.uiScale.load(), proc.uiScal
 void SnEditor::placeHelp()
 {
     const float W = shell.panel.width(), H = shell.panel.height();
-    if (!shell.panel.isCompact())
-        help.placeBesidePhone({2776.0f, 240.0f, 44.0f, 44.0f}, W, H);
-    else
-        help.place(1800.5f / W, 934.0f / H, 30.0f / W);   /* (4:3: just above it - the keys are close on the left, the frame on the right) */
+    /* (PHONE sits under the name at (2080 + 23, 826 + 130); FADERS, PHONE and the "?" are centred under it together) */
+    help.placeBesidePhone({2103.0f - 17.0f, 956.0f - 17.0f, 34.0f, 34.0f}, W, H);
 }
 
 void SnEditor::resized()

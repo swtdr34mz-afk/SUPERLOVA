@@ -146,11 +146,12 @@ public:
     void mouseDown(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     bool refresh();
-    static constexpr int COLS = 40;
+    static constexpr int COLS = 24;          /* (the Supernova's: big, round characters, not 40 squeezed ones) */
 private:
     Shell &shell;
     juce::String lines[2], shownLines[2];
     bool cursor = false;
+    juce::Image glass; float glassKey = 0;      /* (the glass and the lamp in it: made once per size) */
 };
 
 /* the rack: every part placed twice - where it stands on the rack, where it stands in 4:3 */
@@ -173,7 +174,8 @@ public:
     std::vector<Control *> controls;
     std::vector<Button *> buttons;
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
-    static constexpr float W = 3000.0f, H = 830.0f, WC = 1964.0f, HC = 1295.0f;
+    static constexpr float W = 2552.0f, H = 1080.0f, WC = 2096.0f, HC = 1428.0f;
+    void sticker(juce::Graphics &g, juce::Point<float> c);   /* (the fader page wears it too) */
 private:
     Shell &shell;
     bool compact = false;
@@ -184,7 +186,7 @@ private:
     std::vector<Placed> placed;
     struct Text { Two<juce::Point<float>> at; juce::String s; float size; int just; juce::Colour c; bool bold; float kern; };
     std::vector<Text> texts;
-    struct Frame { Two<juce::Rectangle<float>> r; int kind; };     /* 0: a section's outline, 1: a shaded sub-panel, 2: the VFD's window, 3: the outer frame */
+    struct Frame { Two<juce::Rectangle<float>> r; int kind; float tw = 0; };   /* (4: a plate, tw its title's width) */     /* 0: a section's outline, 1: a shaded sub-panel, 2: the VFD's window, 3: the outer frame */
     std::vector<Frame> frames;
     struct Dots { Two<juce::Point<float>> c; float r; juce::Colour col; bool centre; };
     std::vector<Dots> dots;
@@ -192,7 +194,7 @@ private:
     std::vector<Line> lines;
     struct Section { Two<juce::Rectangle<float>> r, title; juce::String name; };
     std::vector<Section> sections;
-    Two<juce::Point<float>> plaque, arrows;
+    Two<juce::Point<float>> plaque, arrows, logo;
     juce::Image face, tag;
     float faceScale = 0;
     bool faceCompact = false;
@@ -211,6 +213,7 @@ private:
                    std::function<float()> lit, int labelPos = 0, juce::Point<float> at43 = { -1, -1 });
     void text(float x, float y, juce::String s, float size, juce::Colour c, int just = 1, bool bold = false, float kern = 0.02f)
     { texts.push_back({ { { x, y }, c2(x, y) }, std::move(s), size, just, c, bold, kern }); }
+    void plate(juce::Rectangle<float> r, const juce::String &name, juce::Colour c);
     void section(juce::Rectangle<float> r, const juce::String &name, float tx, float ty, juce::Colour c, float size = 30.0f,
                  bool shaded = false, juce::Rectangle<float> rc = {});
     void build();
@@ -232,7 +235,7 @@ public:
     void mouseUp(const juce::MouseEvent &) override;
     void mouseDoubleClick(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
-    juce::Rectangle<float> track() const { return { (float)getWidth() * 0.5f - 2.5f, 16.0f, 5.0f, (float)getHeight() - 32.0f }; }
+    juce::Rectangle<float> track() const { return { (float)getWidth() * 0.5f - 3.0f, 28.0f, 6.0f, (float)getHeight() - 56.0f }; }
     bool bare = false;                       /* (its cap lost long ago: the bare metal stem) */
 private:
     float startV = 0;
@@ -245,7 +248,7 @@ public:
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     juce::StringArray names;
-    static constexpr float ROW = 19.0f;
+    static constexpr float ROW = 21.0f, PAD = 8.0f;   /* (PAD: room round the lights for their glow) */
 };
 
 class PSelect : public Control
@@ -268,6 +271,7 @@ public:
     explicit Palette(Shell &s);
     void layout(float width, float height);  /* builds it for the panel's size: it takes the panel's place */
     void paint(juce::Graphics &) override;
+    void paintOverChildren(juce::Graphics &) override;   /* (the photograph over it all) */
     void tick();
     float height() const { return h; }
     Vfd vfd;                                 /* (the same display as the panel's) */
@@ -279,7 +283,7 @@ private:
     std::vector<std::unique_ptr<Control>> ctrls;
     struct Band { juce::Rectangle<float> r; juce::String title; juce::Colour c; };
     std::vector<Band> bands;
-    struct Label { juce::Point<float> at; juce::String s; };
+    struct Label { juce::Point<float> at; juce::String s; juce::Colour c = {}; float room = 0; };   /* (c set: a caption in the section's colour) */
     std::vector<Label> labels;
     std::vector<juce::Rectangle<float>> slots;
     std::vector<juce::Colour> slotColour;
