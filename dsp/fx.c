@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../common/swtd_delay.h"
 
 #define TWO_PI 6.28318530718f
 #define COMB_S 0.06f
@@ -289,9 +290,9 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
             const float tc = 1.0f - expf(-isr / 0.08f);
             for (int i = 0; i < n; i++) {
                 f->dly_mix += (mix - f->dly_mix) * smooth;
-                f->dly_t[0] += (tl - f->dly_t[0]) * tc; f->dly_t[1] += (tr - f->dly_t[1]) * tc;
+                const float ga = swtd_dl_move(&f->dly_t[0], &f->dly_dip[0], tl, tc, 1.0f, sr), gb = swtd_dl_move(&f->dly_t[1], &f->dly_dip[1], tr, tc, 1.0f, sr);   /* (a jump dips and is there: no chirp, no bent echo) */
                 float in = 0.5f * (l[i] + r[i]);
-                float a = rd(f->dly[0], f->dlyn, f->dlyw, f->dly_t[0]), b = rd(f->dly[1], f->dlyn, f->dlyw, f->dly_t[1]);
+                float a = ga * rd(f->dly[0], f->dlyn, f->dlyw, f->dly_t[0]), b = gb * rd(f->dly[1], f->dlyn, f->dlyw, f->dly_t[1]);
                 f->dly_lp[0] = a + (f->dly_lp[0] - a) * dc; f->dly_lp[1] = b + (f->dly_lp[1] - b) * dc;
                 f->dly[0][f->dlyw] = in + f->dly_lp[0] * fb;
                 f->dly[1][f->dlyw] = in + f->dly_lp[1] * fb;
