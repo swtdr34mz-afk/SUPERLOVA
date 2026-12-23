@@ -9,6 +9,7 @@
 #include "SwtdGesture.h"
 #include "Art.h"
 #include <cmath>
+#include "../common/SwtdPicture.h"
 
 using namespace sn_ui;
 using juce::Colour;
@@ -297,7 +298,7 @@ void Palette::paint(juce::Graphics &g)
             prints.push_back({ { bands[k].r.getCentreX() + 30.0f, bands[k].r.getBottom() - 30.0f - top }, 8.5f, 0.3f * (float)k, (juce::uint32)(40 + k) });
         const float uh = h - top;
         auto coat = sn_art::paint((int)w, (int)uh, sc, C_COAT, 0x7B3u, L, wear, prints, nullptr, 0.9f, 0.12f);
-        bg = juce::Image(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
+        bg = swtd::picture(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
         juce::Graphics b(bg);
         b.addTransform(juce::AffineTransform::scale(sc));
         b.fillAll(Colour(0xff0a0a0b));

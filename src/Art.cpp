@@ -4,6 +4,7 @@
 #include <cmath>
 #include <map>
 #include <thread>
+#include "../common/SwtdPicture.h"
 
 using juce::Colour;
 using juce::Image;
@@ -69,7 +70,7 @@ Image paint(int w, int h, float scale, Colour base, juce::uint32 seed, Light L,
     const int fullW = w, fullH = h;
     if (!part.isEmpty()) { w = (int)std::ceil(part.getWidth()); h = (int)std::ceil(part.getHeight()); }
     const int W = (int)std::lround((float)w * scale), H = (int)std::lround((float)h * scale);
-    Image img(Image::RGB, W, H, false);
+    Image img = swtd::picture(Image::RGB, W, H, false);
     const float br = base.getFloatRed() * 255, bg = base.getFloatGreen() * 255, bb = base.getFloatBlue() * 255;
     const V3 lampP = { L.lx, L.ly, L.lz }, eyeP = { L.vx, L.vy, L.vz };
     const float lampD0 = std::sqrt(L.lz * L.lz);

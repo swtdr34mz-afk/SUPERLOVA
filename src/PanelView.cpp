@@ -11,6 +11,7 @@
 #include "Art.h"
 #include <cmath>
 #include <algorithm>
+#include "../common/SwtdPicture.h"
 
 using namespace sn_ui;
 using juce::Colour;
@@ -40,7 +41,7 @@ PanelView::PanelView(Shell &s) : vfd(s), shell(s)
 {
     setSize((int)W, (int)H);
     build();
-    tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
 }
 PanelView::~PanelView()
 {
@@ -466,7 +467,7 @@ void PanelView::composeFace(float s)
 {
     faceScale = s;
     faceCompact = compact;
-    face = juce::Image(juce::Image::ARGB, (int)std::lround(width() * s), (int)std::lround(height() * s), true);
+    face = swtd::picture(juce::Image::ARGB, (int)std::lround(width() * s), (int)std::lround(height() * s), true);
     juce::Graphics fg(face);
     fg.addTransform(juce::AffineTransform::scale(s));
     paintFace(fg, *coatImg[compact ? 1 : 0], { 0, 0, width(), height() });
