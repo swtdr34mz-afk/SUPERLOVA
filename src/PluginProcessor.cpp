@@ -210,7 +210,7 @@ void SnProcessor::handleMidi(const juce::MidiMessage &m)
         int cc = m.getControllerNumber(), v = m.getControllerValue();
         if (cc == 1) { sn_modwheel(engine, (float)v / 127.0f); wheelShown.store((float)v / 127.0f); }
         else if (cc == 64) sn_sustain(engine, v >= 64);
-        else if (cc == 74 && mpeOn.load() && ch >= 2) sn_slide(engine, ch, (float)v / 127.0f);   /* (MPE slide: that note's) */
+        else if (cc == 74 && mpeOn.load() && ch >= 2) sn_slide(engine, ch, mpeSlide.map((float)v / 127.0f));   /* (MPE slide: that note's) */
         else if (cc == 74) sn_brightness(engine, (float)v / 127.0f);   /* (around the cutoff knob: never holds it) */
         else if (cc == 120 || cc == 123) { sn_all_off(engine); for (auto &k : keyDown) k.store(false); }
     } else if (m.isAllNotesOff()) sn_all_off(engine);
@@ -436,6 +436,7 @@ int SnProcessor::savePreset(const juce::String &name)
 void SnProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    mpeSlide.save(state);
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
@@ -469,6 +470,7 @@ void SnProcessor::setStateInformation(const void *data, int size)
     uiLayout.store(juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", lastLayout())));
     uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
     auto mlState = juce::ValueTree::fromXml(*xml);
+    mpeSlide.load(mlState);
     midiLearn.load(mlState, *this);
     apvts.replaceState(mlState);
     comparing = false;
