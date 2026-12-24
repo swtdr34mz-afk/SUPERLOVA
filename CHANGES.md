@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Windows: dragging the window's corner is smooth again. One picture is stretched, and drawn sharp the moment you stop. <!-- no-announce -->
 
 ## 1.8
 - The display's glow is worked out with a fraction of the effort, and a repaint only copies its spot of the panel. <!-- no-announce -->
