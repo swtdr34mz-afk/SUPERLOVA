@@ -8,6 +8,7 @@
 #include "../common/SwtdSlide.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
+#include "../common/SwtdGlide.h"
 #include "sn.h"
 #include "SwtdMidiLearn.h"
 #include "presets.h"
@@ -111,6 +112,7 @@ private:
     std::vector<juce::RangedAudioParameter *> params;
     std::vector<std::atomic<float> *> raw;
     float sent[SN_NPARAM];
+    swtd::Glide glide;                       /* knobs on their way: no steps, no clicks */
     std::vector<float> scratch, stored, edits;
     int program = 1, hostProgram = 1;
     juce::CriticalSection stateLock;
