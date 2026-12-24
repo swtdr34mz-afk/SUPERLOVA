@@ -5,6 +5,7 @@
  * the host's programs, MIDI in, the host's tempo, the user's own programs, COMPARE. */
 #pragma once
 #include <memory>
+#include "../common/SwtdSlide.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "../common/SwtdGlide.h"
@@ -80,6 +81,7 @@ public:
     std::atomic<int> solo{-1};
     std::atomic<bool> powerOn{true};           /* the panel's POWER switch: off, the synth is silent and computes nothing (saved with the project) */
     std::atomic<bool> mpeOn{false};            /* MPE: each note its own bend, pressure and slide (saved with the project) */
+    swtd::MpeSlide mpeSlide;                     /* MPE slide: UP ONLY / AROUND KNOB / OFF, its depth (saved with the project) */
     int mpeHeld[17] = {}, mpeRpn[17][2] = {};   /* (MPE detection) */
     std::atomic<float> uiScale{0.5f}, uiScaleCompact{0.6f};   /* the window's size (the rack's, 4:3's), saved with the project */
     std::atomic<int> uiLayout{1};              /* 0: the rack, 1: 4:3 */
