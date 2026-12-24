@@ -9,6 +9,7 @@
 #include "SwtdGesture.h"
 #include "Art.h"
 #include <cmath>
+#include "../common/SwtdPicture.h"
 
 using namespace sn_ui;
 using juce::Colour;
@@ -153,7 +154,7 @@ Palette::Palette(Shell &s) : vfd(s), back("panel"), shape("4:3"), shell(s)
 void Palette::layout(float width, float height)
 {
     ctrls.clear(); bands.clear(); labels.clear(); slots.clear(); slotColour.clear();
-    bg = {}; bgScale = 0;
+    bg = {}; bgScale = 0; fitted = {};
     w = width; h = height;
     /* the head: the name, the display (the same as the rack's: click for the programs, the wheel steps), PANEL, 4:3 */
     head = { SIDE, FRAME, w - 2 * SIDE, ROWS0 - FRAME };
@@ -297,7 +298,7 @@ void Palette::paint(juce::Graphics &g)
             prints.push_back({ { bands[k].r.getCentreX() + 30.0f, bands[k].r.getBottom() - 30.0f - top }, 8.5f, 0.3f * (float)k, (juce::uint32)(40 + k) });
         const float uh = h - top;
         auto coat = sn_art::paint((int)w, (int)uh, sc, C_COAT, 0x7B3u, L, wear, prints, nullptr, 0.9f, 0.12f);
-        bg = juce::Image(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
+        bg = swtd::picture(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
         juce::Graphics b(bg);
         b.addTransform(juce::AffineTransform::scale(sc));
         b.fillAll(Colour(0xff0a0a0b));
@@ -422,7 +423,7 @@ void Palette::paint(juce::Graphics &g)
         b.setOpacity(1.0f); b.drawImage(printLayer, { 0, 0, w, h });   /* (drawImage takes the last colour's alpha) */
         bgScale = sc;
     }
-    g.drawImage(bg, { 0, 0, w, h });
+    g.drawImage(fitted.of(bg, g.getInternalContext().getPhysicalPixelScaleFactor(), w, h, [this] { repaint(); }), { 0, 0, w, h });
 }
 
 void Palette::paintOverChildren(juce::Graphics &g)

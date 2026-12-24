@@ -11,6 +11,7 @@
 #include "Art.h"
 #include <cmath>
 #include <algorithm>
+#include "../common/SwtdPicture.h"
 
 using namespace sn_ui;
 using juce::Colour;
@@ -40,7 +41,7 @@ PanelView::PanelView(Shell &s) : vfd(s), shell(s)
 {
     setSize((int)W, (int)H);
     build();
-    tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
 }
 PanelView::~PanelView()
 {
@@ -466,7 +467,7 @@ void PanelView::composeFace(float s)
 {
     faceScale = s;
     faceCompact = compact;
-    face = juce::Image(juce::Image::ARGB, (int)std::lround(width() * s), (int)std::lround(height() * s), true);
+    face = swtd::picture(juce::Image::ARGB, (int)std::lround(width() * s), (int)std::lround(height() * s), true);
     juce::Graphics fg(face);
     fg.addTransform(juce::AffineTransform::scale(s));
     paintFace(fg, *coatImg[compact ? 1 : 0], { 0, 0, width(), height() });
@@ -687,7 +688,9 @@ void PanelView::paint(juce::Graphics &g)
         if (coatScale[k] >= need - 0.01f) composeFace(coatScale[k]);
         else startUpgrade(need);
     }
-    g.drawImage(face, juce::Rectangle<float>(0, 0, width(), height()), juce::RectanglePlacement::stretchToFit);
+    const juce::Rectangle<float> all(0, 0, width(), height());
+    if (sharp.r.isEmpty()) g.drawImage(fitted.of(face, density, all.getWidth(), all.getHeight(), [this] { repaint(); }), all, juce::RectanglePlacement::stretchToFit);
+    else g.drawImage(face, all, juce::RectanglePlacement::stretchToFit);
     sharp.draw(g, density, faceScale, [this](juce::Graphics &zg, float zd) {
         /* the shown section's coat made anew at its size (the grain, the oil, the dust where they are on the whole) */
         auto part = sharp.r.expanded(4.0f).getIntersection({ 0, 0, width(), height() });
