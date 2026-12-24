@@ -48,6 +48,26 @@ struct MenuLook : juce::LookAndFeel_V4 {
     void drawPopupMenuBackground(juce::Graphics &, int w, int h) override;
 };
 
+/* a big picture brought to the window's size once: a repaint then only copies its spot, instead of scaling it every time (while
+ * the window is dragged the last one is stretched) */
+struct Fitted {
+    juce::Image of(const juce::Image &src, float density, float w, float h, std::function<void()> again)
+    {
+        if (src.getPixelData().get() != from) { fit = {}; from = src.getPixelData().get(); }
+        const int W = juce::jmax(1, (int)std::lround(w * density)), H = juce::jmax(1, (int)std::lround(h * density));
+        if (settle.due(fit.isNull(), (float)fit.getWidth(), (float)W, std::move(again))) {
+            fit = swtd::picture(src.getFormat(), W, H, true);
+            juce::Graphics g(fit);
+            g.drawImage(src, juce::Rectangle<float>(0, 0, (float)W, (float)H));
+        }
+        return fit;
+    }
+private:
+    juce::Image fit;
+    const void *from = nullptr;
+    swtd::Settle settle;
+};
+
 class Shell;
 
 /* the menus, the display's pages */
@@ -196,6 +216,7 @@ private:
     std::vector<Section> sections;
     Two<juce::Point<float>> plaque, arrows, logo;
     juce::Image face, tag;
+    Fitted fitted;                           /* the face at the window's size */
     float faceScale = 0;
     bool faceCompact = false;
     std::thread upgrader;
@@ -289,6 +310,7 @@ private:
     std::vector<juce::Colour> slotColour;
     juce::Image bg;
     float bgScale = 0;
+    Fitted fitted;
 };
 
 /* the whole window */

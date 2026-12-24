@@ -154,7 +154,7 @@ Palette::Palette(Shell &s) : vfd(s), back("panel"), shape("4:3"), shell(s)
 void Palette::layout(float width, float height)
 {
     ctrls.clear(); bands.clear(); labels.clear(); slots.clear(); slotColour.clear();
-    bg = {}; bgScale = 0;
+    bg = {}; bgScale = 0; fitted = {};
     w = width; h = height;
     /* the head: the name, the display (the same as the rack's: click for the programs, the wheel steps), PANEL, 4:3 */
     head = { SIDE, FRAME, w - 2 * SIDE, ROWS0 - FRAME };
@@ -423,7 +423,7 @@ void Palette::paint(juce::Graphics &g)
         b.setOpacity(1.0f); b.drawImage(printLayer, { 0, 0, w, h });   /* (drawImage takes the last colour's alpha) */
         bgScale = sc;
     }
-    g.drawImage(bg, { 0, 0, w, h });
+    g.drawImage(fitted.of(bg, g.getInternalContext().getPhysicalPixelScaleFactor(), w, h, [this] { repaint(); }), { 0, 0, w, h });
 }
 
 void Palette::paintOverChildren(juce::Graphics &g)

@@ -688,7 +688,9 @@ void PanelView::paint(juce::Graphics &g)
         if (coatScale[k] >= need - 0.01f) composeFace(coatScale[k]);
         else startUpgrade(need);
     }
-    g.drawImage(face, juce::Rectangle<float>(0, 0, width(), height()), juce::RectanglePlacement::stretchToFit);
+    const juce::Rectangle<float> all(0, 0, width(), height());
+    if (sharp.r.isEmpty()) g.drawImage(fitted.of(face, density, all.getWidth(), all.getHeight(), [this] { repaint(); }), all, juce::RectanglePlacement::stretchToFit);
+    else g.drawImage(face, all, juce::RectanglePlacement::stretchToFit);
     sharp.draw(g, density, faceScale, [this](juce::Graphics &zg, float zd) {
         /* the shown section's coat made anew at its size (the grain, the oil, the dust where they are on the whole) */
         auto part = sharp.r.expanded(4.0f).getIntersection({ 0, 0, width(), height() });

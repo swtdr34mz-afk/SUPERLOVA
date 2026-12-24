@@ -320,9 +320,35 @@ static juce::Image bloomOf(const juce::Image &src, int down, float radius)
     juce::Image small(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
     { juce::Graphics sg(small); sg.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality); sg.drawImage(src, small.getBounds().toFloat()); }
     juce::Image out(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
-    juce::ImageConvolutionKernel k(juce::jmax(3, (int)std::ceil(radius * 3.0f) | 1));
-    k.createGaussianBlur(radius);
-    k.applyToImage(out, small, small.getBounds());
+    /* (first along the rows, then down the columns: the same picture as with a square kernel, a fraction of the work) */
+    const int n = juce::jmax(3, (int)std::ceil(radius * 3.0f) | 1), half = n / 2, w4 = w * 4;
+    std::vector<float> k((size_t)n), rows((size_t)(w4 * h), 0.0f), sum((size_t)w4);
+    float all = 0.0f;
+    for (int i = 0; i < n; i++) { const float x = (float)(i - half); all += k[(size_t)i] = std::exp(-x * x / (2.0f * radius * radius)); }
+    for (auto &v : k) v /= all;
+    const juce::Image::BitmapData a(small, juce::Image::BitmapData::readOnly);
+    juce::Image::BitmapData b(out, juce::Image::BitmapData::writeOnly);
+    for (int y = 0; y < h; y++) {
+        const auto *q = a.getLinePointer(y);
+        float *o = &rows[(size_t)(y * w4)];
+        for (int i = 0; i < n; i++) {
+            const int d = (i - half) * 4, from = juce::jmax(0, -d), to = juce::jmin(w4, w4 - d);
+            const float f = k[(size_t)i];
+            for (int x = from; x < to; x++) o[x] += f * (float)q[x + d];
+        }
+    }
+    for (int y = 0; y < h; y++) {
+        std::fill(sum.begin(), sum.end(), 0.5f);
+        float *o = sum.data();
+        for (int i = 0; i < n; i++) {
+            const int from = y + i - half;
+            if (from < 0 || from >= h) continue;
+            const float f = k[(size_t)i], *q = &rows[(size_t)(from * w4)];
+            for (int x = 0; x < w4; x++) o[x] += f * q[x];
+        }
+        auto *t = b.getLinePointer(y);
+        for (int x = 0; x < w4; x++) t[x] = (unsigned char)juce::jmin(255, (int)o[x]);
+    }
     return out;
 }
 
