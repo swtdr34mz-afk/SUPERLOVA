@@ -23,14 +23,14 @@ typedef struct {
     double p;                            /* the master phase, 0..1 */
     float x;                             /* where the virtual slave stands in this master cycle (continuous) */
     float b2, b1, b0;                    /* the samples owed: two back, the one now, the next (the BLEPs reach over them) */
-    float s1, s2;                        /* HARDNESS (a 2-pole low-pass that follows the pitch) */
+    float s1, s2, s3, s4;                /* HARDNESS (a 2-pole low-pass that follows the pitch; 4 in the SUPERNOVA II response) */
     float out;                           /* the last output (for the ring modulators, FM) */
     float drift, drift_v;                /* VCO drift: where it is, where it is going (-1..1) */
     uint32_t dseed;                      /* (its own dice: drift takes nothing from the other random things) */
     double inc; float dinc;              /* the phase's step, its glide over the chunk */
 } osc_t;
 
-typedef struct { int stage; float lvl, sus, t, ac, dc, rc, rate, delay, stime, depth; int repeats; } env_t;
+typedef struct { int stage; float lvl, sus, t, ac, dc, rc, rate, delay, stime, depth, alin; int repeats; } env_t;
 typedef struct { float ph, out, held, slewed, amp, t, lastph; uint32_t rnd; int wrapped; } lfo_t;
 
 typedef struct {
@@ -39,10 +39,11 @@ typedef struct {
     float pitch, target, glide_rate;     /* semitones; rate: semitones a sample (lin) or a coefficient (exp) */
     int legato;
     osc_t o[SN_NOSC];
-    float n_lp, n_state;                 /* noise colour */
+    float fm_a[24], fm_b[24], fm_r; int fm_n;   /* SUPERNOVA II response: OSC 3's harmonics when it is modulated */
+    float n_lp, n_state, noise_hp, n_hp;                 /* noise colour */
     float f_s[4];                        /* the ladder's states */
     float sv[2][2];                      /* the special filters' two SVFs */
-    float g, dg, k, dk, sg, dsg, sg2, dsg2, sk, comp, drive, bias, adu;   /* (adu: OVERDRIVE's last input, its ADAA step) */
+    float g, dg, k, dk, sg, dsg, sg2, dsg2, sk, sk2, comp, drive, bias, adu;   /* (adu: OVERDRIVE's last input, its ADAA step) */
     float mixg[6], dmixg[6];             /* osc 1-3, ring 1*3, 2*3, noise (their levels this chunk) */
     float pw[3], hard_g[3], hard_k, hard_comp[3], noise_c, ratio[3], fm_idx[3];
     float amp, damp_;                    /* VCA: gain at the chunk's start, its step */
@@ -108,6 +109,11 @@ static inline float fast_tanh(float x)
 }
 static inline float sq(float x) { return x * x; }
 static float env_time(float v) { return 0.0005f * powf(40000.0f, v); }               /* 0.5 ms .. 20 s */
+/* The SUPERNOVA II response (P_RESPONSE): the same numbers on the knobs, the synth's own curves, measured setting by
+ * setting (a program of one saw, one thing changed at a time). Imported programs use it; Superlova's own do not. */
+static inline int nova(const sn_t *s) { return s->v[P_RESPONSE] > 0.5f; }
+static float nova_env_time(float v) { return 0.226f * expf(0.0728f * (v * 127.0f - 64.0f)); }     /* 2 ms .. 22 s */
+static float nova_lfo_hz(float v, int range) { v *= 127.0f; return 6.1e-4f * v * v * (range == LR_SLOW ? 1.0f : range == LR_FAST ? 100.0f : 10.0f); }
 static float porta_time(float v) { return v <= 0.0f ? 0.0f : 0.004f * powf(1500.0f, v); }   /* .. 6 s */
 
 /* ---------------------------------------------------------------------------- the oscillator --- */
@@ -346,8 +352,23 @@ static float vel_curve(const sn_t *s, float vel)
     }
 }
 
-static float vel_scale(float d, float vel)
+/* SUPERNOVA II response: how much the resonance does at 0, 20, 40 .. of the knob (measured): the filter's Q and the
+ * special filters', in octaves */
+static float nova_res(float r, int special)
 {
+    static const float AT[11] = { 0, 20, 40, 55, 70, 80, 90, 100, 110, 120, 127 };
+    static const float K[11] = { -1.0f, -0.74f, -0.32f, 0, 0.32f, 0.58f, 1.0f, 1.43f, 2.0f, 3.0f, 6.9f };
+    static const float Q[11] = { -0.51f, -0.2f, 0.1f, 0.33f, 0.58f, 0.9f, 1.3f, 1.72f, 2.14f, 3.3f, 4.46f };
+    const float *y = special ? Q : K;
+    r = clampf(r, 0.0f, 1.0f) * 127.0f;
+    int i = 0;
+    while (i < 9 && r > AT[i + 1]) i++;
+    return exp2f(y[i] + (y[i + 1] - y[i]) * (r - AT[i]) / (AT[i + 1] - AT[i]));
+}
+
+static float vel_scale(float d, float vel, int nv)
+{
+    if (nv) vel = powf(vel, 2.8f);                       /* (the synth's velocity is far steeper) */
     if (d >= 0.0f) return 1.0f - d + d * vel;
     return 1.0f + d + (-d) * (1.0f - vel);
 }
@@ -366,7 +387,7 @@ static void env_start(sn_t *s, voice_t *v, int e, int retrig_from_level)
     en->stage = en->delay > 0.0f ? ES_DELAY : ES_ATTACK;
     /* the depth: velocity, the level tracking */
     float vd = bp(s, P_ENV(e, EP_VEL));
-    float depth = vel_scale(vd, v->vel);
+    float depth = vel_scale(vd, v->vel, nova(s));
     float lt = bp(s, P_ENV(e, EP_LTRACK));
     if (lt != 0.0f) {
         int ln = ch(s, P_ENV(e, EP_LNOTE));
@@ -374,6 +395,7 @@ static void env_start(sn_t *s, voice_t *v, int e, int retrig_from_level)
     }
     en->depth = depth;
     en->sus = u(s, P_ENV(e, EP_S));
+    if (e == 0 && nova(s)) en->sus *= en->sus;
 }
 
 static void env_release(voice_t *v)
@@ -392,9 +414,11 @@ static void env_coefs(sn_t *s, voice_t *v)
         env_t *en = &v->e[e];
         float tr = bp(s, P_ENV(e, EP_TRACK));
         float kt = tr != 0.0f ? exp2f(-tr * (float)(v->note - 60) / 12.0f * 1.5f) : 1.0f;
-        float a = env_time(u(s, P_ENV(e, EP_A))) * kt, d = env_time(u(s, P_ENV(e, EP_D))) * kt, r = env_time(u(s, P_ENV(e, EP_R))) * kt;
+        float (*const et)(float) = nova(s) ? nova_env_time : env_time;
+        float a = et(u(s, P_ENV(e, EP_A))) * kt, d = et(u(s, P_ENV(e, EP_D))) * kt, r = et(u(s, P_ENV(e, EP_R))) * kt;
         float a0 = u(s, P_ENV(e, EP_A));
         en->ac = a0 <= 0.0f ? 1.0f : 1.0f - expf(-1.466f / (a * s->sr2));
+        en->alin = nova(s) ? 1.13f / (a * s->sr2) : 0.0f;    /* (the synth's attack is a straight line) */
         en->dc = 1.0f - expf(-3.5f / (d * s->sr2));
         en->rc = 1.0f - expf(-3.5f / (r * s->sr2));
         float sr = bp(s, P_ENV(e, EP_SRATE));
@@ -413,7 +437,7 @@ static inline float env_tick(env_t *en, float dt)
         if (en->t >= en->delay) { en->stage = ES_ATTACK; en->t = 0; }
         return en->lvl;
     case ES_ATTACK:
-        en->lvl += (1.3f - en->lvl) * en->ac;
+        if (en->alin > 0.0f) en->lvl += en->alin; else en->lvl += (1.3f - en->lvl) * en->ac;
         if (en->lvl >= 1.0f) { en->lvl = 1.0f; en->stage = ES_DECAY; }
         return en->lvl;
     case ES_DECAY:
@@ -459,6 +483,7 @@ static float lfo_rate(const sn_t *s, const voice_t *v, int l)
     case LR_FAST: hz = 0.5f * powf(4096.0f, sp); break;
     default: hz = 0.05f * powf(1024.0f, sp); break;
     }
+    if (nova(s)) hz = nova_lfo_hz(sp, ch(s, P_LFO(l, LP_RANGE)));
     float m = bp(s, P_LFO(l, LP_ENV3SPD)) * v->e[2].lvl * v->e[2].depth + bp(s, P_LFO(l, LP_MWSPD)) * s->wheel_s
             + bp(s, P_LFO(l, LP_ATSPD)) * fmaxf(s->mpe && v->ch >= 2 ? v->mpress : s->press_s, v->pressure);
     if (m != 0.0f) hz *= exp2f(4.0f * m);
@@ -563,13 +588,14 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         float pitch = 60.0f + (base - 60.0f) * kt + semi + s->bend * (float)(ch(s, P_OSC(o, OP_BEND)) - 12) + os->drift * drift + swtd_vcm_cents(&vc[o & 1], base) * 0.01f
                     + (s->mpe && v->ch >= 2 ? v->mbend * 48.0f : 0.0f);   /* (MPE: the note's own bend) */
         float pm = 0.0f;
-        for (int k = 0; k < 2; k++) { float d = MD(DST_PITCH, k); pm += d * fabsf(d) * 24.0f * src[k]; }
-        for (int k = 2; k < 4; k++) { float d = MD(DST_PITCH, k); pm += d * fabsf(d) * 48.0f * src[k]; }
+        const float pl_ = nova(s) ? 72.0f : 24.0f, pe_ = nova(s) ? 141.0f : 48.0f, pv_ = nova(s) ? 68.0f : 12.0f;
+        for (int k = 0; k < 2; k++) { float d = MD(DST_PITCH, k); pm += d * fabsf(d) * pl_ * src[k]; }
+        for (int k = 2; k < 4; k++) { float d = MD(DST_PITCH, k); pm += d * fabsf(d) * pe_ * src[k]; }
         pm += MD(DST_PITCH, SRC_WHEEL) * 64.0f * src[SRC_WHEEL] * (1.0f / 1.0f);
         {   /* the menu's wheel / pressure to LFO 1 vibrato */
             float mw = bp(s, P_OSC(o, OP_MW_LFO)), at = bp(s, P_OSC(o, OP_AT_LFO));
-            if (mw != 0.0f) pm += mw * fabsf(mw) * 12.0f * s->wheel_s * src[SRC_LFO1];
-            if (at != 0.0f) pm += at * fabsf(at) * 12.0f * press * src[SRC_LFO1];
+            if (mw != 0.0f) pm += mw * fabsf(mw) * pv_ * s->wheel_s * src[SRC_LFO1];
+            if (at != 0.0f) pm += at * fabsf(at) * pv_ * press * src[SRC_LFO1];
         }
         pitch += pm;
         float hz = 440.0f * exp2f((pitch - 69.0f) / 12.0f);
@@ -582,7 +608,7 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         for (int k = 0; k < NSRC; k++) w += MD(DST_WIDTH, k) * src[k];
         v->pw[o] = 0.5f + 0.47f * clampf(w, -1.0f, 1.0f);
         float sy = u(s, P_OSC(o, OP_SYNC));
-        for (int k = 0; k < NSRC; k++) sy += MD(DST_SYNC, k) * src[k];
+        for (int k = 0; k < NSRC; k++) { float d = MD(DST_SYNC, k); sy += (nova(s) && k < 4 ? d * fabsf(d) * (k < 2 ? 0.53f : 1.06f) : d) * src[k]; }
         sy = clampf(sy, 0.0f, 1.0f);
         float kf = u(s, P_OSC(o, OP_SYNC_KF));
         float ratio = exp2f(sy * 5.0f);
@@ -592,14 +618,19 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         for (int k = 0; k < NSRC; k++) h += MD(DST_HARD, k) * src[k];
         h = clampf(h, 0.0f, 1.0f);
         float fc = hz * (0.95f + 0.15f * v->ratio[o]) * exp2f(h * 9.0f);
-        if (fc >= 0.42f * s->sr2) v->hard_g[o] = -1.0f;
+        if (nova(s)) {
+            const float hk7 = h * 127.0f, f = hz * exp2f(0.38f + 0.09f * hk7 - 0.00028f * hk7 * hk7);   /* (steep, from the note itself up) */
+            v->hard_g[o] = f >= 0.42f * s->sr2 ? -1.0f : tanf(3.14159265f * f / s->sr2);
+            v->hard_comp[o] = 1.0f;
+            if (o == 2) v->fm_r = f / hz;
+        } else if (fc >= 0.42f * s->sr2) v->hard_g[o] = -1.0f;
         else v->hard_g[o] = tanf(3.14159265f * fc / s->sr2);
-        v->hard_comp[o] = 1.0f + 0.65f * sq(1.0f - h);
+        v->hard_comp[o] = nova(s) ? 1.0f : 1.0f + 0.65f * sq(1.0f - h);
         /* the level */
         float mx = u(s, P_OSC(o, OP_MIX));
         for (int k = 0; k < NSRC; k++) mx += MD(DST_MIX, k) * src[k];
         mx = clampf(mx, 0.0f, 1.0f);
-        float g = mx * mx;
+        float g = nova(s) ? mx : mx * mx;
         v->dmixg[o] = (g - v->mixg[o]) / (float)n2;
 #undef MD
     }
@@ -609,9 +640,9 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         float mx = u(s, P_RING(r, RP_MIX));
         for (int k = 0; k < NSRC; k++) mx += sn_bip(s->v[P_RING(r, RP_MOD + k)]) * src[k];
         mx = clampf(mx, 0.0f, 1.0f);
-        float g = mx * mx;
-        if (ch(s, P_RING(r, RP_FM))) { v->fm_idx[r] = g * 8.0f; g = 0.0f; }
-        v->dmixg[3 + r] = (g * 1.4f - v->mixg[3 + r]) / (float)n2;
+        float g = nova(s) ? mx : mx * mx;
+        if (ch(s, P_RING(r, RP_FM))) { v->fm_idx[r] = nova(s) ? mx * mx * 23.0f : g * 8.0f; g = 0.0f; }
+        v->dmixg[3 + r] = (g * (nova(s) ? 0.85f : 1.4f) - v->mixg[3 + r]) / (float)n2;
     }
     {
         float mx = u(s, P_NOISE(NP_MIX)), h = u(s, P_NOISE(NP_HARD));
@@ -620,10 +651,27 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
             h += sn_bip(s->v[P_NOISE(NP_MOD_HARD + k)]) * src[k];
         }
         mx = clampf(mx, 0.0f, 1.0f); h = clampf(h, 0.0f, 1.0f);
-        float g = mx * mx;
-        if (ch(s, P_NOISE(NP_FM))) { v->fm_idx[2] = g * 6.0f; g = 0.0f; }
+        float g = nova(s) ? mx : mx * mx;
+        if (ch(s, P_NOISE(NP_FM))) { v->fm_idx[2] = nova(s) ? mx * mx * 60.0f : g * 6.0f; g = 0.0f; }
+        if (nova(s)) g *= 1.8f;
         v->dmixg[5] = (g * 0.8f - v->mixg[5]) / (float)n2;
-        float fc = 60.0f * exp2f(h * 9.5f);
+        float fc = nova(s) ? 15.0f * exp2f(h * 10.0f) : 60.0f * exp2f(h * 9.5f);
+        v->noise_hp = nova(s) && h > 0.7f ? (h - 0.7f) * (1.0f / 0.3f) : 0.0f;
+        v->fm_n = 0;
+        if (nova(s) && v->fm_idx[0] + v->fm_idx[1] + v->fm_idx[2] > 0.0f && v->ratio[2] < 1.01f) {
+            /* the synth hardens the wave first and bends its phase then: the hardened wave as a sum of sines, so its
+             * phase may go anywhere (back too) and the new partials are not filtered away */
+            const int saw = ch(s, P_OSC(2, OP_WAVE)) == WAVE_SAW;
+            const double inc = v->o[2].inc + v->o[2].dinc * n2;
+            int n = inc > 0.0 ? (int)(0.4 / inc) : 24;
+            v->fm_n = n = n < 1 ? 1 : n > 24 ? 24 : n;
+            for (int k = 0; k < n; k++) {
+                const float h1 = (float)(k + 1), q = h1 / v->fm_r, w = TWO_PI * h1 * v->pw[2];
+                const float d = (1.0f - q * q) * (1.0f - q * q) + 2.56f * q * q, c = 0.63662f / (h1 * d);   /* (HARDNESS's four poles) */
+                v->fm_a[k] = saw ? 0.0f : c * sinf(w);
+                v->fm_b[k] = saw ? -c : c * (1.0f - cosf(w));
+            }
+        }
         v->noise_c = fc > 0.4f * s->sr2 ? 1.0f : 1.0f - expf(-TWO_PI * fc / s->sr2);
     }
     /* the filter */
@@ -632,8 +680,10 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         oct += (key - 60.0f) / 12.0f * u(s, P_FILT(FP_TRACK));
         float rm = 0.0f;
         static const float FQ[NSRC] = { 5.0f, 5.0f, 8.0f, 8.0f, 8.0f };
+        const int nv = nova(s);                              /* (its LFOs' depths are squared, the rest twice the knob) */
         for (int k = 0; k < NSRC; k++) {
-            oct += sn_bip(s->v[P_FILT(FP_MOD_FREQ + k)]) * FQ[k] * src[k];
+            float fd = sn_bip(s->v[P_FILT(FP_MOD_FREQ + k)]);
+            oct += (nv ? (k < 2 ? fd * fabsf(fd) * 4.2f : fd * 10.4f) : fd * FQ[k]) * src[k];
             rm += sn_bip(s->v[P_FILT(FP_MOD_RES + k)]) * src[k];
         }
         oct += bp(s, P_FILT(FP_FQ_MW_LFO2)) * 4.0f * s->wheel_s * src[SRC_LFO2];
@@ -643,7 +693,7 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         oct += bp(s, P_FILT(FP_FQ_AT)) * 5.0f * press;
         rm += bp(s, P_FILT(FP_RES_AT)) * press;
         oct += (s->mpe && v->ch >= 2 ? v->mslide : s->bright - 0.5f) * 8.0f + vc[0].cutoff;   /* (MPE: the note's own slide) */
-        float fc = 16.0f * exp2f(oct);
+        float fc = nv ? 11.47f * exp2f(oct + u(s, P_FILT(FP_FREQ)) * (0.0833f * 127.0f - 10.3f)) : 16.0f * exp2f(oct);
         fc = clampf(fc, 10.0f, 0.46f * s->sr2);
         float res = clampf(u(s, P_FILT(FP_RES)) + vc[0].reso, 0.0f, 1.0f);
         /* the resonance gives out towards the very top, as an analogue filter's does: no piercing whistle with the
@@ -657,6 +707,7 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
             float g1 = tanf(3.14159265f * f1 / s->sr2), g2 = tanf(3.14159265f * f2 / s->sr2);
             int t = ch(s, P_FILT(FP_SPTYPE));
             float q = t <= SP_RES_HPF ? 2.0f + 38.0f * res * res * rtop : 0.6f + 12.0f * res * res * rtop;
+            if (nv) q = 0.7f + (nova_res(res, 1) - 0.7f) * rtop;
             v->dsg = (g1 - v->sg) / (float)n2; v->dsg2 = (g2 - v->sg2) / (float)n2;
             v->sk = 1.0f / q;
         } else {
@@ -666,9 +717,17 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
             float k = 4.25f * powf(res, 1.3f) * rtop;
             v->dk = (k - v->k) / (float)n2;
             v->comp = powf(1.0f + k, 1.0f - u(s, P_FILT(FP_QNORM)) * 0.85f);
+            if (nv) {                                        /* (two state-variable stages, not a ladder: the bass stays, only the peak grows) */
+                const float q = 0.5f + (nova_res(res, 0) - 0.5f) * rtop;
+                v->sk = 1.0f / q;
+                v->sk2 = 1.0f / (0.7f + 0.6f * clampf(res * 1.41f, 0.0f, 1.0f));
+                v->dsg = v->dsg2 = (g - v->sg) / (float)n2;
+                v->comp = powf(2.0f * q, -0.67f * u(s, P_FILT(FP_QNORM)));
+                if (ch(s, P_FILT(FP_TYPE)) == FT_LOW) v->comp *= exp2f(0.133f * clampf(log2f(17600.0f / fc), 0.0f, 7.0f));   /* (closed, it lets more bass by) */
+            }
         }
         float dr = u(s, P_FILT(FP_DRIVE));
-        v->drive = 1.0f + 24.0f * dr * dr;
+        v->drive = nv ? exp2f(dr * 3.175f) : 1.0f + 24.0f * dr * dr;
         v->bias = bp(s, P_FILT(FP_CURVE)) < 0 ? -bp(s, P_FILT(FP_CURVE)) * 0.6f : 0.0f;
     }
     /* the amplifier */
@@ -686,7 +745,7 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
 {
     const int special = ch(s, P_FILT(FP_SPECIAL)), sptype = ch(s, P_FILT(FP_SPTYPE));
     const int ftype = ch(s, P_FILT(FP_TYPE)), slope = ch(s, P_FILT(FP_SLOPE));
-    const int bypass = ch(s, P_FILT(FP_BYPASS));
+    const int bypass = ch(s, P_FILT(FP_BYPASS)), nv = nova(s);
     const int wave[3] = { ch(s, P_OSC(0, OP_WAVE)), ch(s, P_OSC(1, OP_WAVE)), ch(s, P_OSC(2, OP_WAVE)) };
     const float dt = 1.0f / s->sr2 / s->vcm[(v - s->vo) * 2].env;   /* (VCM: its envelopes a shade quicker or slower) */
     const float pl = sqrtf(0.5f * (1.0f - v->pan)), pr = sqrtf(0.5f * (1.0f + v->pan));
@@ -702,12 +761,23 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
         if (v->e[0].stage == ES_IDLE) { v->on = 0; v->gate = 0; break; }
         /* the oscillators: 3 first (it may modulate 1 and 2) */
         float out[3];
-        for (int k = 2; k >= 0; k--) {
+        for (int j = 2; j >= 0; j--) {
+            const int k = nv ? 2 - j : j;                    /* (the synth's FM goes the other way: 1, 2 and the noise into 3) */
             osc_t *o = &v->o[k];
             double inc = o->inc;
             o->inc += o->dinc;
-            if (k < 2 && v->fm_idx[k] > 0.0f) inc *= 1.0 + (double)(v->fm_idx[k] * v->o[2].out);
-            if (k == 0 && v->fm_idx[2] > 0.0f) inc *= 1.0 + (double)(v->fm_idx[2] * v->n_lp);
+            if (nv) {
+                if (k == 2) inc *= 1.0 + (double)(v->fm_idx[0] * v->o[0].out + v->fm_idx[1] * v->o[1].out + v->fm_idx[2] * v->n_lp);
+            } else if (k < 2 && v->fm_idx[k] > 0.0f) inc *= 1.0 + (double)(v->fm_idx[k] * v->o[2].out);
+            if (!nv && k == 0 && v->fm_idx[2] > 0.0f) inc *= 1.0 + (double)(v->fm_idx[2] * v->n_lp);
+            if (k == 2 && v->fm_n > 0) {
+                o->p += inc; o->p -= floor(o->p); o->x = (float)o->p;
+                const float ph = TWO_PI * (float)o->p, c1 = cosf(ph), s1 = sinf(ph);
+                float c = c1, sn = s1, y = 0.0f;
+                for (int i = 0; i < v->fm_n; i++) { y += v->fm_a[i] * c + v->fm_b[i] * sn; const float nc = c * c1 - sn * s1; sn = sn * c1 + c * s1; c = nc; }
+                o->out = y; out[k] = y;
+                continue;
+            }
             float y = osc_tick(o, s->famp[k], wave[k], v->pw[k], v->ratio[k], s->skew_a[k], inc);
             /* HARDNESS */
             float g = v->hard_g[k];
@@ -716,6 +786,11 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
                 float v3 = y - o->s2, v1 = a1 * o->s1 + a2 * v3, v2 = o->s2 + a2 * o->s1 + a3 * v3;
                 o->s1 = 2.0f * v1 - o->s1; o->s2 = 2.0f * v2 - o->s2;
                 y = v2 * v->hard_comp[k];
+                if (nv) {                                    /* (four poles) */
+                    v3 = y - o->s4; v1 = a1 * o->s3 + a2 * v3; v2 = o->s4 + a2 * o->s3 + a3 * v3;
+                    o->s3 = 2.0f * v1 - o->s3; o->s4 = 2.0f * v2 - o->s4;
+                    y = v2;
+                }
             }
             o->out = y;
             out[k] = y;
@@ -724,6 +799,10 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
         float wn = frand(&s->rnd) * 2.0f - 1.0f;
         v->n_lp += (wn - v->n_lp) * v->noise_c;
         float nz = v->n_lp * (1.0f + 1.5f * (1.0f - v->noise_c));
+        if (v->noise_hp > 0.0f) {                            /* (the synth's noise is bright: wide open it rises with the frequency) */
+            v->n_hp += (nz - v->n_hp) * 0.41f;
+            nz += ((nz - v->n_hp) * 3.0f - nz) * v->noise_hp;
+        }
         float osum = 0.0f, nsum;
         if (solo < 0) {
             for (int k = 0; k < 3; k++) { osum += out[k] * v->mixg[k]; v->mixg[k] += v->dmixg[k]; }
@@ -741,7 +820,7 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
         x *= 0.5f;
         /* OVERDRIVE (its curve: symmetrical harder, or lopsided) */
         if (drive > 1.001f) {
-            float xx = x * drive;
+            float xx = x * drive * (nv ? 0.36f : 1.0f);
             if (curve > 0) xx = xx * (1.0f + curve * 0.5f * xx * xx / (1.0f + xx * xx));
             /* tanh with its antiderivative (ADAA): far less aliasing when driven hard; the level rises evenly, it no
                longer drops at the top */
@@ -749,7 +828,7 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
             float t = fabsf(du) > 1e-3f ? (logcosh_f(u) - logcosh_f(v->adu)) / du : fast_tanh(0.5f * (u + v->adu));
             v->adu = u;
             float dm = drive - 1.0f;
-            x = (t - bias_t) / (1.0f + 0.3f * (dm < 4.0f ? dm : 4.0f)) * 1.6f;
+            x = nv ? (t - bias_t) * 2.8f : (t - bias_t) / (1.0f + 0.3f * (dm < 4.0f ? dm : 4.0f)) * 1.6f;
         }
         float y;
         if (special) {
@@ -761,19 +840,37 @@ static void voice_render(sn_t *s, voice_t *v, float *l2, float *r2, int n2)
                 (st)[0] = 2.0f * _v1 - (st)[0]; (st)[1] = 2.0f * _v2 - (st)[1];                                                    \
                 LP = _v2; BP = _v1; HP = (in) - k * _v1 - _v2; } while (0)
             switch (sptype) {
-            case SP_RES_LPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, lp1, lp2, bp2, hp2); y = lp2 * k * 2.0f; break;
-            case SP_RES_BPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, bp1, lp2, bp2, hp2); y = bp2 * k * 4.0f; break;
-            case SP_RES_HPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, hp1, lp2, bp2, hp2); y = hp2 * k * 2.0f; break;
+            case SP_RES_LPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, lp1, lp2, bp2, hp2); y = nv ? lp2 : lp2 * k * 2.0f; break;
+            case SP_RES_BPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, bp1, lp2, bp2, hp2); y = nv ? bp2 : bp2 * k * 4.0f; break;
+            case SP_RES_HPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, hp1, lp2, bp2, hp2); y = nv ? hp2 : hp2 * k * 2.0f; break;
             case SP_NOTCH: SVF(v->sv[0], g1, x, lp1, bp1, hp1); { float n1 = x - k * bp1; SVF(v->sv[1], g2, n1, lp2, bp2, hp2); y = n1 - k * bp2; } break;
             case SP_LPF_LPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, x, lp2, bp2, hp2); y = 0.6f * (lp1 + lp2); break;
             case SP_BPF_BPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, x, lp2, bp2, hp2); y = (bp1 + bp2) * fmaxf(k, 0.2f) * 1.6f; break;
             case SP_HPF_HPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, x, lp2, bp2, hp2); y = 0.6f * (hp1 + hp2); break;
             case SP_LPF_BPF: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, x, lp2, bp2, hp2); y = 0.6f * lp1 + bp2 * fmaxf(k, 0.2f) * 1.6f; break;
-            default: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, x, lp2, bp2, hp2); y = bp1 * fmaxf(k, 0.2f) * 1.6f + 0.6f * lp2; break;
+            default: SVF(v->sv[0], g1, x, lp1, bp1, hp1); SVF(v->sv[1], g2, x, lp2, bp2, hp2); y = nv ? 0.6f * (lp1 - hp2) : bp1 * fmaxf(k, 0.2f) * 1.6f + 0.6f * lp2; break;
             }
 #undef SVF
             (void)hp1; (void)hp2; (void)bp1; (void)lp1; (void)lp2; (void)bp2;
-            y = fast_tanh(y * 0.7f) * 1.43f;
+            y = nv ? fast_tanh(y * 0.25f) * 4.0f : fast_tanh(y * 0.7f) * 1.43f;
+        } else if (nv) {
+            const float g = v->sg;
+            v->sg += v->dsg;
+            y = x;
+            for (int st = 0; st < (slope == FS_24 ? 2 : 1); st++) {
+                float *z = v->sv[st];
+                const float k = st ? v->sk2 : v->sk + 0.03f * z[0] * z[0], a1 = 1.0f / (1.0f + g * (g + k));   /* (a loud peak is held back) */
+                const float v3 = y - z[1], bp = a1 * z[0] + g * a1 * v3, lp = z[1] + g * bp;
+                z[0] = 2.0f * bp - z[0]; z[1] = 2.0f * lp - z[1];
+                y = ftype == FT_LOW ? lp : ftype == FT_BAND ? bp : y - k * bp - lp;
+            }
+            if (slope == FS_18) {                            /* (and one pole more) */
+                float *z = v->sv[1];
+                const float w = (y - z[0]) * g / (1.0f + g), lp = z[0] + w;
+                z[0] = lp + w;
+                y = ftype == FT_LOW ? lp : ftype == FT_BAND ? lp * 1.4f : y - lp;
+            }
+            y = fast_tanh(y * v->comp * 0.12f) * 8.33f;
         } else {
             /* the ladder: four one-pole stages, the resonance round all four; its taps make the modes */
             float g = v->g, k = v->k;
@@ -870,13 +967,14 @@ static void voice_start(sn_t *s, voice_t *v, int note, float vel, int uni, int n
         float t = (float)uni / (float)(nuni - 1) * 2.0f - 1.0f;
         v->detune = t * spread * spread * 100.0f + t * spread * 12.0f;
         v->pan = t * 0.7f;
+        if (nova(s)) { v->detune = t * spread * 16.0f; v->pan = 0.0f; }     /* (32 cents from end to end, in mono) */
     } else { v->detune = 0.0f; v->pan = 0.0f; }
     voice_glide(s, v, from, legato);
     int perc = ch(s, P_OSC_MODE) == 0;
     if (perc && retrig) {
         float ph = u(s, P_PHASE) * 0.98f;
         for (int o = 0; o < SN_NOSC; o++) {
-            v->o[o].p = ph; v->o[o].x = (s->skew_a[o] == 1.0f ? ph : powf(ph, s->skew_a[o])) * v->ratio[o]; v->o[o].b0 = v->o[o].b1 = v->o[o].b2 = 0.0f; v->o[o].s1 = v->o[o].s2 = 0.0f;
+            v->o[o].p = ph; v->o[o].x = (s->skew_a[o] == 1.0f ? ph : powf(ph, s->skew_a[o])) * v->ratio[o]; v->o[o].b0 = v->o[o].b1 = v->o[o].b2 = 0.0f; v->o[o].s1 = v->o[o].s2 = v->o[o].s3 = v->o[o].s4 = 0.0f;
         }
     }
     if (!was_on) {
@@ -892,7 +990,7 @@ static void voice_start(sn_t *s, voice_t *v, int note, float vel, int uni, int n
         else {
             /* legato on a single-triggered envelope: on it goes; the new key's depth */
             float vd = bp(s, P_ENV(e, EP_VEL));
-            v->e[e].depth = vel_scale(vd, v->vel);
+            v->e[e].depth = vel_scale(vd, v->vel, nova(s));
         }
     }
     lfo_start(s, v, legato);
@@ -1162,6 +1260,7 @@ void sn_render(sn_t *s, float *l, float *r, int n)
                 float sp = u(s, P_LFO(k, LP_SPEED));
                 int rg = ch(s, P_LFO(k, LP_RANGE));
                 hz = rg == LR_SLOW ? 0.008 * pow(256.0, sp) : rg == LR_FAST ? 0.5 * pow(4096.0, sp) : 0.05 * pow(1024.0, sp);
+                if (nova(s)) hz = nova_lfo_hz(sp, rg);
             }
             s->free_ph[k] += hz * (double)m * isr;
             s->free_ph[k] -= floor(s->free_ph[k]);

@@ -13,6 +13,7 @@ static const swtd::ManLine kManual[] = {
     { 'S', "Programs", "" },
     { 'P', "The top row.", "" },
     { 'R', "prog, find", "Programs; the list." },
+    { 'R', "find: Import programs", "Yours (.slova, .zip), or a Supernova II's SysEx (.syx, .mid). A bank is sorted into categories. They play with the synth's own curves (voice menu: Response). Close, not identical." },
     { 'R', "global", "Settings." },
     { 'R', "compare, write", "Hear the saved version; save your own." },
     { 'S', "Display and data", "" },

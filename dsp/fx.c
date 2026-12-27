@@ -141,7 +141,14 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
 {
     const float sr = f->sr, isr = 1.0f / sr;
     const float smooth = 1.0f - expf(-isr / 0.02f);
+    const int nv = pv[P_RESPONSE] > 0.5f;       /* the SUPERNOVA II response (sn.c) */
     if (bpm < 1.0f) bpm = 120.0f;
+    const float dry = U(pv, P_DRY);
+    float dl[256], dr[256];                     /* the direct sound, to take some of it away again after the effects */
+    if (dry < 0.999f && n > 256) {
+        for (int i = 0; i < n; i += 256) sn_fx_run(f, pv, bpm, wheel, l + i, r + i, n - i < 256 ? n - i : 256);
+        return;
+    }
 
     /* ----------------------------------------------------------- DISTORTION --- */
     float dist = U(pv, P_DIST);
@@ -151,14 +158,15 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
             f->dist_s += (dist - f->dist_s) * smooth;
             float g = 1.0f + 70.0f * f->dist_s * f->dist_s, wet = clampf(f->dist_s * 10.0f, 0.0f, 1.0f);
             float norm = dout * comp / (1.0f + 0.06f * g);
+            if (nv) { g = 1.0f + 5.0f * f->dist_s * f->dist_s * f->dist_s; norm = dout * comp / 0.9f; }
             float a = tanh_s(l[i] * g) * norm, b = tanh_s(r[i] * g) * norm;
             l[i] += (a * 1.4f - l[i]) * wet; r[i] += (b * 1.4f - r[i]) * wet;
         }
     }
     /* ------------------------------------------------------------------ EQ --- */
-    float eb = B(pv, P_EQ_BASS) * 15.0f, et = B(pv, P_EQ_TREBLE) * 15.0f;
+    float eb = B(pv, P_EQ_BASS) * (nv ? 4.5f : 15.0f), et = B(pv, P_EQ_TREBLE) * 15.0f;
     if (eb != f->eq_bass || et != f->eq_treble) {
-        for (int c = 0; c < 2; c++) { shelf(&f->eq[c][0], sr, 180.0f, eb, 0); shelf(&f->eq[c][1], sr, 5000.0f, et, 1); }
+        for (int c = 0; c < 2; c++) { shelf(&f->eq[c][0], sr, nv ? 500.0f : 180.0f, eb, 0); shelf(&f->eq[c][1], sr, 5000.0f, et, 1); }
         f->eq_bass = eb; f->eq_treble = et;
     }
     if (eb != 0.0f || et != 0.0f)
@@ -190,16 +198,24 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
         }
     }
     /* ------------------------------------------------------- CHORUS family --- */
+    if (dry < 0.999f) { memcpy(dl, l, sizeof(float) * (size_t)n); memcpy(dr, r, sizeof(float) * (size_t)n); }
     {
         float mix = U(pv, P_CHO);
         if (mix > 0.0f || f->cho_mix > 0.0005f) {
             int type = C(pv, P_CHO_TYPE);
             float hz = 0.03f * powf(500.0f, U(pv, P_CHO_SPEED));
             float depth = U(pv, P_CHO_DEPTH), fb = B(pv, P_CHO_FB) * 0.93f, shape = B(pv, P_CHO_SHAPE);
+            /* several taps together give back more than one: the loop stays under 1 (it ran away from about +50) */
+            const float fbm = type == CT_QUAD ? 0.93f / 1.2f : type == CT_ENSEMBLE ? 0.93f / 1.35f : 0.93f;
+            fb = clampf(fb, -fbm, fbm);
             float width = U(pv, P_CHO_WIDTH);
             float base_ms = 0.3f + 24.0f * U(pv, P_CHO_DELAY) * U(pv, P_CHO_DELAY);
             float base = base_ms * 0.001f * sr;
             float dep = fminf(base * 0.9f, 0.008f * sr) * depth;
+            if (nv) {                               /* (its delay knob does next to nothing, the depth is the sweep: 10 ms) */
+                float sp = U(pv, P_CHO_SPEED) * 127.0f;
+                hz = 3.6e-4f * sp * (sp + 43.0f); base = 0.002f * sr; dep = 0.01f * sr * depth;
+            }
             /* the rotary: slow / fast (the wheel switches when asked), the rotors' inertia */
             float slow = 0.3f + 3.0f * U(pv, P_CHO_SPEED), fast = 2.0f + 8.0f * U(pv, P_CHO_SPEED2);
             int fastOn = C(pv, P_CHO_WHEEL) == 1 && wheel > 0.5f;
@@ -269,8 +285,9 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
                     f->cho_fb[0] = wl; f->cho_fb[1] = wr;
                     if (++f->chow >= f->chon) f->chow = 0;
                 }
-                l[i] = xl * (1.0f - 0.45f * f->cho_mix) + wl * f->cho_mix * 0.9f;
-                r[i] = xr * (1.0f - 0.45f * f->cho_mix) + wr * f->cho_mix * 0.9f;
+                const float dk = nv ? 1.0f : 1.0f - 0.45f * f->cho_mix;      /* (the synth adds its chorus to the direct sound) */
+                l[i] = xl * dk + wl * f->cho_mix * 0.9f;
+                r[i] = xr * dk + wr * f->cho_mix * 0.9f;
             }
         }
     }
@@ -279,7 +296,7 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
         float mix = clampf(U(pv, P_DLY) + B(pv, P_DLY_WHEEL) * wheel, 0.0f, 1.0f);
         if (mix > 0.0f || f->dly_mix > 0.0005f) {
             int sy = C(pv, P_DLY_SYNC);
-            float T = sy > 0 && sy < SN_NSYNC ? SN_SYNC_BEATS[sy] * 60.0f / bpm : 0.005f * powf(300.0f, U(pv, P_DLY_TIME));
+            float T = sy > 0 && sy < SN_NSYNC ? SN_SYNC_BEATS[sy] * 60.0f / bpm : nv ? 0.0066f * (127.0f * U(pv, P_DLY_TIME)) : 0.005f * powf(300.0f, U(pv, P_DLY_TIME));
             int ra = C(pv, P_DLY_RATIO);
             ra = ra < 0 ? 0 : ra >= SN_NRATIO ? SN_NRATIO - 1 : ra;
             float tl = clampf(T * SN_RATIO_L[ra] * sr, 4.0f, (float)f->dlyn - 8), tr = clampf(T * SN_RATIO_R[ra] * sr, 4.0f, (float)f->dlyn - 8);
@@ -310,6 +327,7 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
             t = t < 0 ? 0 : t >= NRT ? NRT - 1 : t;
             float size = RV_SIZE[t];
             float decay = RV_DEC[t] * exp2f((U(pv, P_REV_DECAY) - 0.5f) * 3.0f);
+            if (nv) { static const float K[NRT] = { 1.0f, 1.35f, 1.7f, 2.5f, 0.87f, 0.8f, 1.0f, 0.4f }; decay *= K[t]; }
             float lens[8], gains[8];
             for (int i = 0; i < 8; i++) {
                 lens[i] = DL_MS[i] * 0.001f * sr * size;
@@ -383,12 +401,13 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
                     f->gate_env += (want - f->gate_env) * (want > f->gate_env ? gat : grel);
                     wl *= f->gate_env; wr *= f->gate_env;
                 }
-                float wet = f->rev_mix * 0.55f;
+                float wet = f->rev_mix * (nv ? 1.1f : 0.55f);
                 l[i] += (wl * 0.5f + el * er * erGL) * wet;
                 r[i] += (wr * 0.5f + erl * er * erGR) * wet;
             }
         }
     }
+    if (dry < 0.999f) for (int i = 0; i < n; i++) { l[i] -= (1.0f - dry) * dl[i]; r[i] -= (1.0f - dry) * dr[i]; }
     /* --------------------------------------------------------- PAN / TREMOLO --- */
     {
         float pos = B(pv, P_PAN);

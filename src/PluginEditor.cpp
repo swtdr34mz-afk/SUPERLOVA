@@ -7,6 +7,7 @@
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "PatchFolderIO.h"
+#include "SyxImport.h"
 #include "BinaryData.h"
 #include "Art.h"
 #include <cmath>
@@ -496,7 +497,7 @@ void Shell::choosePatch(juce::Component *near)
         m.addItem(-1, "(WRITE keeps the sound as a program of your own)", false, false);
     m.addSeparator();
     m.addItem(900001, "Open program folder");
-    m.addItem(900002, "Import programs... (.slova files or a .zip)");
+    m.addItem(900002, "Import programs... (.slova, .zip, Supernova II .syx / .mid)");
     m.addSeparator();
     m.addItem(900000, "MPE (each note its own bend, pressure, slide)", true, proc.mpeOn.load());
     juce::Component::SafePointer<Shell> self(this);
@@ -506,7 +507,7 @@ void Shell::choosePatch(juce::Component *near)
         if (r == 900001) { pfio::open(SnProcessor::presetFolder()); return; }
         if (r == 900002) {
             auto *pr = &self->proc;
-            pfio::choose(*self, SnProcessor::presetFolder(), ".slova", "program", [pr] { pr->loadUserPresets(); });
+            syximport::choose(*self, SnProcessor::presetFolder(), [pr] { pr->loadUserPresets(); });
             return;
         }
         self->proc.loadPatch(r - 1);
@@ -587,7 +588,7 @@ std::vector<std::pair<int, int>> Shell::pages() const
     case M_OSC: return V{ { P_OSC(o, OP_MW_LFO), P_OSC(o, OP_AT_LFO) }, { P_OSC(o, OP_FORMANT), P_OSC(o, OP_SKEW) },
                           { P_OSC(o, OP_SYNC_KF), P_OSC(o, OP_BEND) } };
     case M_VOICE: return V{ { P_PORTA_TYPE, P_PORTA_MODE }, { P_POLY_MODE, P_OSC_MODE }, { P_GLIDE, P_PORTA }, { P_UNISON, P_UNI_VOICES },
-                            { P_UNI_DETUNE, P_DRIFT }, { P_PHASE, P_POLYPHONY } };
+                            { P_UNI_DETUNE, P_DRIFT }, { P_PHASE, P_POLYPHONY }, { P_RESPONSE, P_DRY } };
     case M_FILTER: return V{ { P_FILT(FP_FQ_MW_LFO2), P_FILT(FP_RES_MW_LFO2) }, { P_FILT(FP_FQ_AT_LFO2), P_FILT(FP_RES_AT_LFO2) },
                              { P_FILT(FP_FQ_AT), P_FILT(FP_RES_AT) }, { P_FILT(FP_CURVE), P_FILT(FP_BYPASS) },
                              { P_FILT(FP_SPTYPE), P_FILT(FP_WIDTH) }, { P_FILT(FP_TRACK), P_FILT(FP_QNORM) } };

@@ -7,6 +7,10 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- [minor] New: Superlova reads Supernova II SysEx dumps (.syx, or .mid files with SysEx in them): "Import programs..." in the program list takes single programs and whole banks (a bank is sorted into folders by category: Bass, Pad, Strings...). They come close rather than identical: arpeggiator patterns, the audio inputs and a few reverbs have no counterpart.
+- New: Response (voice menu): "Supernova II" gives the knobs the synth's own curves (envelopes, LFOs, filter, FM, noise, effects), measured setting by setting. Imported programs use it; all others stay on "Superlova" and sound as before.
+- New: Dry level (voice menu): how much direct sound stays beside the chorus, the delay and the reverb.
+- Fix: the Quad chorus and Ensemble no longer run away with FEEDBACK near its ends.
 
 ## 1.3
 - Fix: knobs and the mouse wheel send the DAW one clean automation move each (no stuck touch, no jagged curve); trackpad scrolling no longer races; the phone remote keeps the order of quick moves. <!-- no-announce -->

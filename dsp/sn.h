@@ -93,6 +93,8 @@ enum {
     P_REV, P_REV_TYPE, P_REV_DECAY, P_REV_EARLY, P_REV_DAMP, P_REV_WHEEL,
     P_PAN, P_PAN_TYPE, P_PAN_SPEED, P_PAN_DEPTH,
     P_VCM,                               /* VCM: each voice card its own small character (0: off) */
+    P_RESPONSE,                          /* what the knobs' numbers mean: Superlova's own curves, or a Supernova II's (imports) */
+    P_DRY,                               /* the direct sound beside the chorus, the delay and the reverb (1: all of it) */
     /* the instrument (not the program's) */
     P_VOICES, P_TUNE, P_VEL_CURVE, P_VOLUME, P_TRANSPOSE,
     SN_NPARAM

@@ -72,6 +72,8 @@ jobs:
           cd tests && mkdir -p out
           cc -O2 -Wall -o demo demo.c ../dsp/sn.c ../dsp/params.c ../dsp/presets.c ../dsp/fx.c -lm
           ./demo
+          cc -O1 -g -Wall -fsanitize=address,undefined -o syx syx.c ../dsp/sn.c ../dsp/params.c ../dsp/presets.c ../dsp/fx.c ../dsp/snsyx.c -lm
+          ./syx > syx.txt || { grep FAIL syx.txt; tail -5 syx.txt; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: SUPERLOVA-demo-sounds

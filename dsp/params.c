@@ -57,6 +57,7 @@ static const char *const RATIO[SN_NRATIO] = { "1:1", "4:3", "3:4", "3:2", "2:3",
 const float SN_RATIO_L[SN_NRATIO] = { 1, 1, 0.75f, 1, 0.6667f, 1, 0.5f, 1, 0.25f };
 const float SN_RATIO_R[SN_NRATIO] = { 1, 0.75f, 1, 0.6667f, 1, 0.5f, 1, 0.25f, 1 };
 static const char *const RTYPE[] = { "Dry chamber", "Small room", "Medium room", "Large room", "Large type 2", "Concert hall", "Gated", "Reverse" };
+static const char *const RESPONSE[] = { "Superlova", "Supernova II" };
 static const char *const PANT[] = { "Off", "Autopan", "Tremolo" };
 static const char *const VOICES[] = { "8", "12", "16", "24", "32" };
 static const char *const VCURVE[] = { "Soft", "Normal", "Hard", "Fixed" };
@@ -283,6 +284,8 @@ static void build(void)
     UNI(P_PAN_DEPTH, "pan_depth", "Pan depth", "Pan depth", 80.0f / 127.0f);
 
     UNI(P_VCM, "vcm", "VCM", "VCM", 0.0f);
+    CH(P_RESPONSE, "response", "Response", "Response (the knobs' curves)", RESPONSE, 0);
+    UNI(P_DRY, "dry", "Dry level", "Dry level", 1.0f);
     CH(P_VOICES, "voices", "Voices", "Polyphony (voices)", VOICES, 2);
     BI(P_TUNE, "tune", "Master tune", "Master tune", 0);
     CH(P_VEL_CURVE, "vel_curve", "Velocity curve", "Velocity curve", VCURVE, 1);

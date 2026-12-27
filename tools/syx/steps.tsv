@@ -1,0 +1,196 @@
+# step	part	superlova_id	change	set_to
+000	1	-	INIT program (start here)	-
+001	1	-	Nothing changed: dump INIT again	-
+002	1	o1_wave	Osc 1 waveform	Pulse/Square
+003	1	o1_semi	Osc 1 semitone	+7
+004	1	o1_semi	Osc 1 semitone	-24
+005	1	o1_cents	Osc 1 cents (fine)	+20
+006	1	o1_cents	Osc 1 cents (fine)	-50
+007	1	o1_mix	Osc 1 mix level	100
+008	1	o1_pitch	Osc 1 pitch level	50
+009	1	o1_width	Osc 1 pulse width level	+20
+010	1	o1_sync	Osc 1 sync level	100
+011	1	o1_hard	Osc 1 hardness / soften	50
+012	1	o1_pitch_lfo1	Osc 1 pitch mod depth: LFO 1	+20
+013	1	o1_pitch_lfo2	Osc 1 pitch mod depth: LFO 2	+20
+014	1	o1_pitch_env2	Osc 1 pitch mod depth: Env 2	+20
+015	1	o1_pitch_env3	Osc 1 pitch mod depth: Env 3	+20
+016	1	o1_pitch_wheel	Osc 1 pitch mod depth: Mod wheel	+20
+017	1	o1_mix_lfo1	Osc 1 mix mod depth: LFO 1	+20
+018	1	o1_width_lfo1	Osc 1 width mod depth: LFO 1	+20
+019	1	o1_sync_lfo1	Osc 1 sync mod depth: LFO 1	+20
+020	1	o1_hard_lfo1	Osc 1 hardness mod depth: LFO 1	+20
+021	1	o1_hard_wheel	Osc 1 hardness mod depth: Mod wheel	+20
+022	1	o1_mw_lfo	Osc 1 MWheel LFO amount	+20
+023	1	o1_at_lfo	Osc 1 ATouch LFO amount	+20
+024	1	o1_formant	Osc 1 formant width	100
+025	1	o1_skew	Osc 1 sync skew	+20
+026	1	o1_sync_kf	Osc 1 sync key follow	50
+027	1	o1_bend	Osc 1 pitch bend range	+7
+028	1	o2_wave	Osc 2 waveform	Pulse/Square
+029	1	o2_semi	Osc 2 semitone	+7
+030	1	o2_cents	Osc 2 cents (fine)	+20
+031	1	o2_mix	Osc 2 mix level	100
+032	1	o2_width	Osc 2 pulse width level	+20
+033	1	o2_hard_wheel	Osc 2 hardness mod depth: Mod wheel	+20
+034	1	o2_pitch_lfo1	Osc 2 pitch mod depth: LFO 1	+20
+035	1	o2_bend	Osc 2 pitch bend range	+7
+036	1	o3_wave	Osc 3 waveform	Pulse/Square
+037	1	o3_semi	Osc 3 semitone	+7
+038	1	o3_cents	Osc 3 cents (fine)	+20
+039	1	o3_mix	Osc 3 mix level	100
+040	1	o3_width	Osc 3 pulse width level	+20
+041	1	o3_hard_wheel	Osc 3 hardness mod depth: Mod wheel	+20
+042	1	o3_pitch_lfo1	Osc 3 pitch mod depth: LFO 1	+20
+043	1	o3_bend	Osc 3 pitch bend range	+7
+044	1	r13_mix	Ring 1*3 mix level	100
+045	1	r13_mix_lfo1	Ring 1*3 mix mod depth: LFO 1	+20
+046	1	r13_mix_wheel	Ring 1*3 mix mod depth: Mod wheel	+20
+047	1	r13_fm	Ring 1*3 FM instead of ring mod	On
+048	1	r23_mix	Ring 2*3 mix level	100
+049	1	r23_mix_lfo1	Ring 2*3 mix mod depth: LFO 1	+20
+050	1	r23_fm	Ring 2*3 FM instead of ring mod	On
+051	1	n_mix	Noise mix level	100
+052	1	n_hard	Noise hardness / soften	50
+053	1	n_mix_lfo1	Noise mix mod depth: LFO 1	+20
+054	1	n_mix_wheel	Noise mix mod depth: Mod wheel	+20
+055	1	n_hard_lfo1	Noise hardness mod depth: LFO 1	+20
+056	1	n_hard_wheel	Noise hardness mod depth: Mod wheel	+20
+057	1	n_fm	Noise FM (noise > osc 1)	On
+058	1	f_type	Filter type	Band
+059	1	f_type	Filter type	High
+060	1	f_slope	Filter slope	24dB
+061	1	f_special	Special filter	On
+062	1	f_sptype	Special filter type	Notch
+063	1	f_width	Filter width	100
+064	1	f_freq	Filter frequency	100
+065	1	f_freq	Filter frequency	30
+066	1	f_res	Filter resonance	100
+067	1	f_drive	Filter overdrive	100
+068	1	f_qnorm	Filter Q normalise	100
+069	1	f_track	Filter key tracking	+20
+070	1	f_freq_lfo1	Filter freq mod depth: LFO 1	+20
+071	1	f_freq_lfo2	Filter freq mod depth: LFO 2	+20
+072	1	f_freq_env2	Filter freq mod depth: Env 2	+20
+073	1	f_freq_env3	Filter freq mod depth: Env 3	+20
+074	1	f_freq_wheel	Filter freq mod depth: Mod wheel	+20
+075	1	f_res_lfo1	Filter res mod depth: LFO 1	+20
+076	1	f_res_wheel	Filter res mod depth: Mod wheel	+20
+077	1	f_fq_mw_lfo2	Filter freq MWheel LFO 2 amount	+20
+078	1	f_res_mw_lfo2	Filter res MWheel LFO 2 amount	+20
+079	1	f_fq_at_lfo2	Filter freq ATouch LFO 2 amount	+20
+080	1	f_res_at_lfo2	Filter res ATouch LFO 2 amount	+20
+081	1	f_fq_at	Filter freq ATouch amount	+20
+082	1	f_res_at	Filter res ATouch amount	+20
+083	1	f_curve	Overdrive curve	+20
+084	1	f_bypass	Oscs filter bypass	On
+085	1	e1_a	Env 1 attack	100
+086	1	e1_d	Env 1 decay	30
+087	1	e1_s	Env 1 sustain	50
+088	1	e1_r	Env 1 release	100
+089	1	e1_vel	Env 1 velocity	+20
+090	1	e1_delay	Env 1 delay	100
+091	1	e1_track	Env 1 key track	+20
+092	1	e1_multi	Env 1 multi trigger	Off (single)
+093	1	e1_repeat	Env 1 A-D repeat	100
+094	1	e1_srate	Env 1 sustain rate	+20
+095	1	e1_stime	Env 1 sustain time	50
+096	1	e1_ltrack	Env 1 level track	+20
+097	1	e1_lnote	Env 1 level track note	C4
+098	1	e2_a	Env 2 attack	100
+099	1	e2_d	Env 2 decay	30
+100	1	e2_s	Env 2 sustain	50
+101	1	e2_r	Env 2 release	100
+102	1	e2_vel	Env 2 velocity	+20
+103	1	e2_delay	Env 2 delay	100
+104	1	e3_a	Env 3 attack	100
+105	1	e3_r	Env 3 release	100
+106	1	e3_lnote	Env 3 level track note	C4
+107	1	l1_wave	LFO 1 waveform	Saw
+108	1	l1_wave	LFO 1 waveform	S/H
+109	1	l1_range	LFO 1 speed range	Fast
+110	1	l1_speed	LFO 1 speed	100
+111	1	l1_delay	LFO 1 delay	100
+112	1	l1_slew	LFO 1 slew	100
+113	1	l1_env3spd	LFO 1 Env 3 speed mod	+20
+114	1	l1_mwspd	LFO 1 MWheel speed mod	+20
+115	1	l1_atspd	LFO 1 ATouch speed mod	+20
+116	1	l1_sync	LFO 1 sync	8th
+117	1	l1_trig	LFO 1 triggering	Freewheel
+118	1	l1_fade	LFO 1 delay fade	Out
+119	1	l1_dtrig	LFO 1 delay trigger	Single
+120	1	l2_wave	LFO 2 waveform	Square
+121	1	l2_speed	LFO 2 speed	100
+122	1	l2_delay	LFO 2 delay	100
+123	1	l2_trig	LFO 2 triggering	Freewheel
+124	1	level	Program level	100
+125	1	e1_mw	Env 1 MWheel amount	+20
+126	1	e1_at	Env 1 ATouch amount	+20
+127	1	porta	Portamento time	100
+128	1	porta_type	Porta type	Glissando
+129	1	porta_mode	Porta mode	Exp
+130	1	poly_mode	Poly mode	Mode 2
+131	1	osc_mode	Osc mode	Ensemble
+132	1	glide	Glide type	5 semis up
+133	1	unison	Unison	On
+134	1	uni_voices	Unison mode	4 voice
+135	1	uni_detune	Unison detune	100
+136	1	drift	VCO drift	100
+137	1	phase	Osc start phase	100
+138	1	polyphony	Polyphony	Mono
+139	1	e2_multi	Env 2 multi trigger	Off (single)
+140	1	e3_multi	Env 3 multi trigger	Off (single)
+200	2	arp_on	Arpeggiator	On
+201	2	arp_latch	Arp latch	On
+202	2	arp_keysync	Arp key sync	On
+203	2	arp_speed	Arp speed	164 BPM
+204	2	arp_gate	Arp gate time	30
+205	2	arp_pattern	Arp pattern number (same bank)	100
+206	2	arp_oct	Arp octaves	3 Oct
+207	2	arp_sync	Arp sync	16th
+208	2	arp_vel	Arp velocity	Full
+209	2	dist	Distortion level	100
+210	2	dist_out	Distortion output level	50
+211	2	dist_comp	Distortion gain compensate	+20
+212	2	eq_bass	EQ bass	20
+213	2	eq_treble	EQ treble	100
+214	2	comb	Comb boost	+20
+215	2	comb_freq	Comb frequency	100
+216	2	comb_speed	Comb speed	100
+217	2	comb_depth	Comb depth	100
+218	2	comb_spread	Comb spread	+20
+219	2	comb_freq_wh	Comb freq wheel	+20
+220	2	comb_boost_wh	Comb boost wheel	+20
+221	2	cho	Chorus level	100
+222	2	cho_type	Chorus type	Phaser
+223	2	cho_type	Chorus type	Quad Chorus
+224	2	cho_speed	Chorus speed	100
+225	2	cho_depth	Chorus mod depth	100
+226	2	cho_fb	Chorus feedback	+20
+227	2	cho_delay	Chorus delay	100
+228	2	cho_shape	Chorus LFO waveshape	+20
+229	2	cho_speed2	Rotor speed 2	100
+230	2	cho_inertia	Rotor inertia	100
+231	2	cho_width	Chorus stereo width	50
+232	2	cho_wheel	Chorus wheel mode	Threshold
+233	2	dly	Delay level	100
+234	2	dly_time	Delay time	100
+235	2	dly_sync	Delay sync	16th
+236	2	dly_fb	Delay feedback	100
+237	2	dly_ratio	Delay ratio	1:0.66
+238	2	dly_width	Delay stereo width	50
+239	2	dly_damp	Delay HF damp	100
+240	2	dly_wheel	Delay mod wheel depth	+20
+241	2	rev	Reverb level	100
+242	2	rev_type	Reverb type	Large plate 2
+243	2	rev_decay	Reverb decay	100
+244	2	rev_early	Reverb early ref level	7
+245	2	rev_damp	Reverb HF damp	100
+246	2	rev_wheel	Reverb mod wheel depth	+20
+247	2	pan	Pan position	+20
+248	2	pan_type	Pan type	Tremolo
+249	2	pan_speed	Pan speed	100
+250	2	pan_depth	Pan depth	100
+260	3	-	Hardware: INIT program	-
+261	3	cho_type	Hardware: chorus type	Ensemble
+262	3	cho_type	Hardware: chorus type	Rotary Speaker

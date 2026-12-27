@@ -16,7 +16,7 @@ else()
 endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(SRCS ${R}/swtd-remote/SwtdRemote.cpp ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/PanelView.cpp ${R}/src/Palette.cpp ${R}/src/Art.cpp
-    ${R}/dsp/sn.c ${R}/dsp/params.c ${R}/dsp/presets.c ${R}/dsp/fx.c)
+    ${R}/dsp/sn.c ${R}/dsp/params.c ${R}/dsp/presets.c ${R}/dsp/fx.c ${R}/dsp/snsyx.c)
 juce_add_binary_data(SNRenderData SOURCES
     ${R}/fonts/Poppins-Medium.ttf ${R}/fonts/Poppins-Bold.ttf ${R}/fonts/BarlowCondensed-SemiBold.ttf
     ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png)

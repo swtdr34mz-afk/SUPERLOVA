@@ -71,7 +71,7 @@ set(SN_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondense
 juce_add_binary_data(SNData SOURCES ${SN_DATA})
 
 set(SN_SOURCES swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Palette.cpp src/Art.cpp
-    dsp/sn.c dsp/params.c dsp/presets.c dsp/fx.c)
+    dsp/sn.c dsp/params.c dsp/presets.c dsp/fx.c dsp/snsyx.c)
 target_sources(Superlova PRIVATE ${SN_SOURCES})
 target_include_directories(Superlova PRIVATE dsp src swtd-remote)
 
