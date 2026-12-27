@@ -106,8 +106,9 @@ static juce::File settingsFile()
 float SnProcessor::lastScale(bool compact)
 {
     if (auto xml = juce::XmlDocument::parse(settingsFile()))
-        return (float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute(compact ? "uiScaleCompact" : "uiScale", compact ? 1.0 : 1.2));
-    return compact ? 1.0f : 1.2f;   /* (never set: as large as the screen allows - the editor keeps it inside the screen) */
+        if (const double s = xml->getDoubleAttribute(compact ? "uiScaleCompact" : "uiScale", 0.0); s > 0.0)
+            return (float)juce::jlimit(0.3, 1.2, s);
+    return 0.0f;   /* (0: never set - the editor then takes 70 % of the screen at most) */
 }
 int SnProcessor::lastLayout()
 {
@@ -123,8 +124,8 @@ void SnProcessor::rememberUi(float s, float sc, int layout, int palette)
 {
     juce::XmlElement xml("SUPERLOVASETTINGS");
     if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
-    xml.setAttribute("uiScale", (double)juce::jlimit(0.3f, 1.2f, s));
-    xml.setAttribute("uiScaleCompact", (double)juce::jlimit(0.3f, 1.2f, sc));
+    if (s > 0.0f) xml.setAttribute("uiScale", (double)juce::jlimit(0.3f, 1.2f, s));
+    if (sc > 0.0f) xml.setAttribute("uiScaleCompact", (double)juce::jlimit(0.3f, 1.2f, sc));
     xml.setAttribute("uiLayout", layout);
     xml.setAttribute("uiPalette", palette);
     settingsFile().getParentDirectory().createDirectory();
@@ -142,6 +143,7 @@ bool SnProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 void SnProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     const juce::ScopedLock sl(stateLock);
+    glide.prepare(sampleRate, params);
     scratch.assign((size_t)juce::jmax(samplesPerBlock, 4096), 0.0f);
     sn_set_rate(engine, (float)sampleRate);
     for (int i = 0; i < SN_NPARAM; i++) sent[i] = -1.0f;
@@ -153,8 +155,9 @@ void SnProcessor::sendParams(bool all)
 {
     for (int i = 0; i < SN_NPARAM; i++) {
         float v = raw[(size_t)i]->load();
-        if (all || v != sent[i]) { sn_param(engine, i, v); sent[i] = v; }
+        if (all || v != sent[i]) { if (!glide.to(i, v, all)) sn_param(engine, i, v); sent[i] = v; }
     }
+    glide.settle([&](int i, float v) { sn_param(engine, i, v); });
 }
 
 void SnProcessor::setValue(int i, float v)
@@ -209,7 +212,7 @@ void SnProcessor::handleMidi(const juce::MidiMessage &m)
         int cc = m.getControllerNumber(), v = m.getControllerValue();
         if (cc == 1) { sn_modwheel(engine, (float)v / 127.0f); wheelShown.store((float)v / 127.0f); }
         else if (cc == 64) sn_sustain(engine, v >= 64);
-        else if (cc == 74 && mpeOn.load() && ch >= 2) sn_slide(engine, ch, (float)v / 127.0f);   /* (MPE slide: that note's) */
+        else if (cc == 74 && mpeOn.load() && ch >= 2) sn_slide(engine, ch, mpeSlide.map((float)v / 127.0f));   /* (MPE slide: that note's) */
         else if (cc == 74) sn_brightness(engine, (float)v / 127.0f);   /* (around the cutoff knob: never holds it) */
         else if (cc == 120 || cc == 123) { sn_all_off(engine); for (auto &k : keyDown) k.store(false); }
     } else if (m.isAllNotesOff()) sn_all_off(engine);
@@ -260,12 +263,16 @@ void SnProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     float *r = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
     if (!r) { if (scratch.size() < (size_t)n) scratch.resize((size_t)n); r = scratch.data(); }
     int pos = 0;
+    auto render = [&](int from, int len) {
+        glide.render(len, [&](int i, float v) { sn_param(engine, i, v); },
+                     [&](int at, int k) { sn_render(engine, l + from + at, r + from + at, k); });
+    };
     for (const auto meta : midi) {
         int at = juce::jlimit(0, n, meta.samplePosition);
-        if (at > pos) { sn_render(engine, l + pos, r + pos, at - pos); pos = at; }
+        if (at > pos) { render(pos, at - pos); pos = at; }
         handleMidi(meta.getMessage());
     }
-    if (pos < n) sn_render(engine, l + pos, r + pos, n - pos);
+    if (pos < n) render(pos, n - pos);
     if (buffer.getNumChannels() == 1) for (int i = 0; i < n; i++) l[i] = 0.5f * (l[i] + r[i]);
     for (int c = 2; c < buffer.getNumChannels(); c++) buffer.clear(c, 0, n);
     /* (POWER switched: a 20 ms fade, no click) */
@@ -435,15 +442,16 @@ int SnProcessor::savePreset(const juce::String &name)
 void SnProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    mpeSlide.save(state);
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
     xml->setAttribute("hostProgram", hostProgram);
     xml->setAttribute("patchName", patchName(program));
-    xml->setAttribute("uiScale", (double)uiScale.load());
+    if (uiScale.load() > 0.0f) xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("mpe", mpeOn.load());
     xml->setAttribute("power", powerOn.load());
-    xml->setAttribute("uiScaleCompact", (double)uiScaleCompact.load());
+    if (uiScaleCompact.load() > 0.0f) xml->setAttribute("uiScaleCompact", (double)uiScaleCompact.load());
     xml->setAttribute("uiLayout", uiLayout.load());
     xml->setAttribute("uiPalette", uiPalette.load());
     copyXmlToBinary(*xml, dest);
@@ -463,11 +471,12 @@ void SnProcessor::setStateInformation(const void *data, int size)
     if (savedName.isNotEmpty() && program >= SN_NPRESETS && patchName(program) != savedName)
         for (int i = SN_NPRESETS; i < numPatches(); i++)
             if (patchName(i) == savedName) { program = i; break; }
-    uiScale.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale(false))));
-    uiScaleCompact.store((float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScaleCompact", (double)lastScale(true))));
+    uiScale.store(xml->getDoubleAttribute("uiScale", 0.0) > 0.0 ? (float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScale")) : lastScale(false));
+    uiScaleCompact.store(xml->getDoubleAttribute("uiScaleCompact", 0.0) > 0.0 ? (float)juce::jlimit(0.3, 1.2, xml->getDoubleAttribute("uiScaleCompact")) : lastScale(true));
     uiLayout.store(juce::jlimit(0, 1, xml->getIntAttribute("uiLayout", lastLayout())));
     uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
     auto mlState = juce::ValueTree::fromXml(*xml);
+    mpeSlide.load(mlState);
     midiLearn.load(mlState, *this);
     apvts.replaceState(mlState);
     comparing = false;

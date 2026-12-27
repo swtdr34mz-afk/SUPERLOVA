@@ -67,7 +67,7 @@ juce_add_plugin(Superlova
     BLUETOOTH_PERMISSION_ENABLED TRUE
     BLUETOOTH_PERMISSION_TEXT "SUPERLOVA uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
-set(SN_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png)
+set(SN_DATA fonts/Inter-Medium.otf fonts/Inter-Bold.otf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png)
 juce_add_binary_data(SNData SOURCES ${SN_DATA})
 
 set(SN_SOURCES swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Palette.cpp src/Art.cpp

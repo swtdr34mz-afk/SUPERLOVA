@@ -40,11 +40,18 @@ void vfdGlass(juce::Graphics &g, juce::Rectangle<float> r);
 void rackSlot(juce::Graphics &g, juce::Rectangle<float> r);
 void rackScrew(juce::Graphics &g, juce::Point<float> c, float r, juce::uint32 seed);
 
-/* the fader palette (as on SCHULTZ and JD-NEIN): a slider cap lit by the lamp (52 x 44 units, its centre at 26, 20;
+/* the fader palette (as on SCHULTZ and JD-NEIN): a slider cap lit by the lamp (52 x 64 units, its centre at 26, 28;
    cx, cy: where it stands), its slot, a section's printed band */
 juce::Image cap(juce::uint32 seed, float scale, float cx, float cy);
-constexpr float CAP_W = 52, CAP_H = 44, CAP_CX = 26, CAP_CY = 20;
+constexpr float CAP_W = 52, CAP_H = 64, CAP_CX = 26, CAP_CY = 28;
 void sliderSlot(juce::Graphics &g, juce::Rectangle<float> r);
 void stripe(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour c, juce::uint32 seed);
+
+/* the photograph over everything: the lamp's light falling off across the panel, the lens darker at the corners
+   (small and soft: stretched when drawn) */
+juce::Image photo(float w, float h);
+/* silkscreen: a layer of print made to look printed - the ink's density uneven, a pinhole here and there, the edges
+   a hair soft where it spread into the lacquer (scale: the layer's pixels a unit) */
+void ink(juce::Image &layer, float scale, juce::uint32 seed);
 
 } // namespace sn_art

@@ -12,6 +12,38 @@ Discord post follow.
 - New: Dry level (voice menu): how much direct sound stays beside the chorus, the delay and the reverb.
 - Fix: the Quad chorus and Ensemble no longer run away with FEEDBACK near its ends.
 
+## 2.1
+- Turning a knob or automating it is smooth now: levels, effects and modulation amounts no longer move in small steps <!-- no-announce -->
+
+## 2.0
+- MPE: the slide (CC 74) no longer shuts the filter on controllers that start it at 0 (like the Osmose). New MPE SLIDE menu: UP ONLY (new default), AROUND KNOB (the old way, kept by older projects) or OFF, plus its depth. <!-- no-announce -->
+
+## 1.9
+- Windows: dragging the window's corner is smooth again. One picture is stretched, and drawn sharp the moment you stop. <!-- no-announce -->
+
+## 1.8
+- The display's glow is worked out with a fraction of the effort, and a repaint only copies its spot of the panel. <!-- no-announce -->
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
+- While you drag the window's corner the panel is only stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
+
+## 1.7
+- Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->
+
+## 1.6
+- A completely new look, closer to the original: dark metallic blue with lime names, everything in clear, centred plates, and a display with big characters that really glow
+- Knobs, buttons and fader caps are rendered from their real shape and lit by one lamp; the buttons glow from inside
+- The fader page got the same treatment: new fader caps, slots with depth, the same plates and print as the panel
+- One view instead of two: the 4:3 layout is gone, and so are the program keypad and the buttons without a function (vocoder, inputs, power, phones). Programs: click the display, or FIND
+- Menus: press MENU again for the next page, little lights in the display show where you are (the mouse wheel over the display works too)
+- One FM switch for the chosen ring modulator or the noise; the main volume, FADERS and PHONE sit by the name
+
+## 1.5
+- The window opens smaller the first time: at most 70 % of the screen, so it fits inside a DAW's own frame; a size you have set yourself stays as it is <!-- no-announce -->
+
+## 1.4
+- MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->
+- Fix: a knob turned with the mouse wheel just before the window closes no longer loses its automation in the DAW <!-- no-announce -->
+
 ## 1.3
 - Fix: knobs and the mouse wheel send the DAW one clean automation move each (no stuck touch, no jagged curve); trackpad scrolling no longer races; the phone remote keeps the order of quick moves. <!-- no-announce -->
 
