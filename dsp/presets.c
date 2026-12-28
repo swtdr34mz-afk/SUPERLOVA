@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (SUPERLOVA) */
 /* Made by tools/make_presets.py - not to be edited by hand. */
 #include "presets.h"
+#include "EnvReach.h"
 #include <string.h>
 
 typedef struct { const char *id; float v; } kv_t;
@@ -2086,6 +2087,9 @@ void sn_legacy_values(int i, float *v)
     for (int k = 0; k < SN_NPARAM; k++) v[k] = sn_param_info(k)->def;
     if (i < 0 || i >= SN_NLEGACY) return;
     for (int k = 0; PV[i][k].id && k < 128; k++) if (idx[i][k] >= 0) v[idx[i][k]] = PV[i][k].v;
+    /* (made with the envelope's shorter reach: the same sound on the longer one) */
+    v[P_FILT(FP_MOD_FREQ + SRC_ENV2)] = swtd_reach_upgrade(&ENV_REACH, v[P_FILT(FP_MOD_FREQ + SRC_ENV2)]);
+    v[P_FILT(FP_MOD_FREQ + SRC_ENV3)] = swtd_reach_upgrade(&ENV_REACH, v[P_FILT(FP_MOD_FREQ + SRC_ENV3)]);
 }
 
 /* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (Lavalampe Pad pad, Brass Section poly, Nova Bass bass) -
