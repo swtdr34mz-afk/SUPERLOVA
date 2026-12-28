@@ -4,6 +4,7 @@
  * clean up high), summed, then brought down by a half-band filter; the effects after that, at the host's rate.
  * Modulation is worked out every 8 samples (the oscillators' and the filter's coefficients glide between). */
 #include "sn.h"
+#include "EnvReach.h"
 #include "fx.h"
 #include "swtd_vcm.h"
 #include <math.h>
@@ -633,7 +634,9 @@ static void voice_control(sn_t *s, voice_t *v, int n2)
         float rm = 0.0f;
         static const float FQ[NSRC] = { 5.0f, 5.0f, 8.0f, 8.0f, 8.0f };
         for (int k = 0; k < NSRC; k++) {
-            oct += sn_bip(s->v[P_FILT(FP_MOD_FREQ + k)]) * FQ[k] * src[k];
+            float dep = sn_bip(s->v[P_FILT(FP_MOD_FREQ + k)]) * FQ[k];
+            if (k == SRC_ENV2 || k == SRC_ENV3) dep += swtd_reach_more(&ENV_REACH, s->v[P_FILT(FP_MOD_FREQ + k)]);
+            oct += dep * src[k];
             rm += sn_bip(s->v[P_FILT(FP_MOD_RES + k)]) * src[k];
         }
         oct += bp(s, P_FILT(FP_FQ_MW_LFO2)) * 4.0f * s->wheel_s * src[SRC_LFO2];
