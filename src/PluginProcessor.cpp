@@ -216,7 +216,7 @@ void SnProcessor::handleMidi(const juce::MidiMessage &m)
     else if (m.isController()) {
         int cc = m.getControllerNumber(), v = m.getControllerValue();
         if (cc == 1) { sn_modwheel(engine, (float)v / 127.0f); wheelShown.store((float)v / 127.0f); }
-        else if (cc == 64) sn_sustain(engine, v >= 64);
+        else if (cc == 64 || cc == 121) sn_sustain(engine, cc == 64 && v >= 64);   /* (121: all controllers back - the pedal is up) */
         else if (cc == 74 && mpeOn.load() && ch >= 2) sn_slide(engine, ch, mpeSlide.map((float)v / 127.0f));   /* (MPE slide: that note's) */
         else if (cc == 74) sn_brightness(engine, (float)v / 127.0f);   /* (around the cutoff knob: never holds it) */
         else if (cc == 120 || cc == 123) { sn_all_off(engine); for (auto &k : keyDown) k.store(false); }
