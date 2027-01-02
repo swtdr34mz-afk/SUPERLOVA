@@ -81,6 +81,7 @@ struct sn {
     /* the half-band, the output */
     float hb[HB_TAPS], hbl[HB_TAPS * 2], hbr[HB_TAPS * 2]; int hbw;
     float out_level, overload_t, steal_t;
+    float net;                           /* the output's safety net: 1 = open */
     uint32_t rnd;
     int solo;                            /* SOLO: one source heard alone (-1: all) */
     sn_fx_t fx;
@@ -237,6 +238,7 @@ sn_t *sn_new(float sample_rate)
     for (int i_ = 0; i_ < SN_NPARAM; i_++) s->tg[i_] = s->s1[i_] = s->v[i_];
     s->wheel = 0; s->bright = 0.5f;
     s->bpm = 120.0;
+    s->net = 1.0f;
     hb_design(s);
     shapes(s);
     s->nvoice = 16;
@@ -1199,11 +1201,17 @@ void sn_render(sn_t *s, float *l, float *r, int n)
     float vol = u(s, P_VOLUME) / (100.0f / 127.0f);
     vol = vol * vol;
     float peak = 0.0f;
+    const float back = 1.0f - expf(-isr / 0.1f);
     for (int i = 0; i < n; i++) {
         float a = l[i] * g, b = r[i] * g;
         float pk = fabsf(a) > fabsf(b) ? fabsf(a) : fabsf(b);
         if (pk > peak) peak = pk;
-        l[i] = a * vol; r[i] = b * vol;
+        /* a net, not a sound: what would leave at more than twice full level (the comb's resonance and both EQs at their
+         * ends gave 90 times) is turned down at once and comes back within a third of a second. Below it: untouched */
+        const float top = pk * vol, room = top > 2.0f ? 2.0f / top : 1.0f;
+        s->net = room < s->net ? room : s->net + (1.0f - s->net) * back;
+        if (s->net > room) s->net = room;
+        l[i] = a * vol * s->net; r[i] = b * vol * s->net;
     }
     float fall = expf(-(float)n * isr / 0.3f);
     s->out_level = peak > s->out_level * fall ? peak : s->out_level * fall;
