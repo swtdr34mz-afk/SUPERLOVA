@@ -97,6 +97,33 @@ static void feedback(void)
         }
 }
 
+/* every knob thrown about, half of them at a time: never more than the net lets out, never NaN */
+static unsigned dice = 1;
+static float rnd(void) { dice = dice * 1664525u + 1013904223u; return (float)(dice >> 8) / 16777216.0f; }
+static void wild(void)
+{
+    float worst = 0; int at = -1;
+    for (int k = 0; k < 150; k++) {
+        dice = (unsigned)k * 7919u + 1;
+        sn_t *u = sn_new(SR);
+        for (int p = 0; p < SN_NPARAM; p++) {
+            float m = sn_param_max(p), x = rnd(), v = x < .5f ? sn_param_info(p)->def : (x < .6f ? 0 : x < .7f ? 1 : rnd()) * m;
+            sn_param(u, p, m > 1 ? roundf(v) : v);
+        }
+        float l[480], r[480];
+        for (int b = 0; b < 120; b++) {
+            if (b == 0) for (int n = 0; n < 4; n++) sn_note_on(u, 40 + n * 7, 1);
+            if (b == 40) { sn_modwheel(u, rnd()); sn_bend(u, rnd() * 2 - 1); }
+            if (b == 90) for (int n = 0; n < 4; n++) sn_note_off(u, 40 + n * 7);
+            sn_render(u, l, r, 480);
+            for (int i = 0; i < 480; i++) { float a = fmaxf(fabsf(l[i]), fabsf(r[i])); if (!(a <= worst)) { worst = a; at = k; } }
+        }
+        sn_free(u);
+    }
+    printf("wild knobs: at most %.2f\n", worst);
+    CHECK(worst <= 2.001f, "wild knobs, throw %d: peak %g", at, worst);
+}
+
 int main(int argc, char **argv)
 {
     CHECK(SN_NPRESETS == 4, "factory: INIT + 3 SIGNATURE");
@@ -104,7 +131,7 @@ int main(int argc, char **argv)
 #if defined(__SSE__) || defined(__x86_64__)
     _mm_setcsr(_mm_getcsr() | 0x8040);          /* (denormals flushed, as in the plugin) */
 #endif
-    if (!levels) feedback();
+    if (!levels) { feedback(); wild(); }
     const int N = SR * 9;
     float *l = malloc(sizeof(float) * N), *r = malloc(sizeof(float) * N);
     char path[256];
