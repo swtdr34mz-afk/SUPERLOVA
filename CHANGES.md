@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fixed: CHORUS as QUAD or ENSEMBLE with FEEDBACK turned far up or down ran away: louder and louder within half a second, far beyond full level. It stays in bounds now, every other setting sounds as before
 
 ## 2.3
 - Fix: when a DAW resets all controllers (CC 121) the sustain pedal is up again, no note stays held. <!-- no-announce -->

@@ -197,6 +197,10 @@ void sn_fx_run(sn_fx_t *f, const float *pv, float bpm, float wheel, float *l, fl
             int type = C(pv, P_CHO_TYPE);
             float hz = 0.03f * powf(500.0f, U(pv, P_CHO_SPEED));
             float depth = U(pv, P_CHO_DEPTH), fb = B(pv, P_CHO_FB) * 0.93f, shape = B(pv, P_CHO_SHAPE);
+            /* QUAD and ENSEMBLE give back the sum of two and three taps: louder than what went in, so the loop's own gain counts.
+             * Over 1 it ran away to full scale and on within half a second (FEEDBACK near its ends) */
+            const float loop = type == CT_QUAD ? 1.2f : type == CT_ENSEMBLE ? 1.35f : 1.0f;
+            fb = clampf(fb, -0.93f / loop, 0.93f / loop);
             float width = U(pv, P_CHO_WIDTH);
             float base_ms = 0.3f + 24.0f * U(pv, P_CHO_DELAY) * U(pv, P_CHO_DELAY);
             float base = base_ms * 0.001f * sr;
