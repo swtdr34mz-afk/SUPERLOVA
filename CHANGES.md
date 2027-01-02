@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 2.5
 - A safety net at the output: extreme settings (COMB resonance and both EQs at their ends) could get up to 90 times louder than full level. It never gets beyond +6 dB now, normal sounds are untouched <!-- no-announce -->
 
 ## 2.4
