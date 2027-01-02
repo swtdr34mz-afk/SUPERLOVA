@@ -79,6 +79,24 @@ static int play(sn_t *u, float *l, float *r, int total)
     return pos;
 }
 
+/* the chorus, each kind, FEEDBACK at both ends: a loop that gives back more than it got runs away (QUAD and ENSEMBLE did) */
+static void feedback(void)
+{
+    for (int type = 0; type < NCT; type++)
+        for (int end = 0; end < 2; end++) {
+            sn_t *u = sn_new(SR);
+            sn_param(u, P_CHO, 1); sn_param(u, P_CHO_TYPE, (float)type); sn_param(u, P_CHO_FB, (float)end); sn_param(u, P_CHO_DEPTH, 0.3f);
+            float l[480], r[480], peak = 0;
+            sn_note_on(u, 48, 1); sn_note_on(u, 55, 1);
+            for (int b = 0; b < 600; b++) {
+                sn_render(u, l, r, 480);
+                for (int i = 0; i < 480; i++) { float a = fmaxf(fabsf(l[i]), fabsf(r[i])); if (!(a <= peak)) peak = a; }
+            }
+            CHECK(peak < 4, "chorus type %d, feedback %s: peak %g", type, end ? "up" : "down", peak);
+            sn_free(u);
+        }
+}
+
 int main(int argc, char **argv)
 {
     CHECK(SN_NPRESETS == 4, "factory: INIT + 3 SIGNATURE");
@@ -86,6 +104,7 @@ int main(int argc, char **argv)
 #if defined(__SSE__) || defined(__x86_64__)
     _mm_setcsr(_mm_getcsr() | 0x8040);          /* (denormals flushed, as in the plugin) */
 #endif
+    if (!levels) feedback();
     const int N = SR * 9;
     float *l = malloc(sizeof(float) * N), *r = malloc(sizeof(float) * N);
     char path[256];
